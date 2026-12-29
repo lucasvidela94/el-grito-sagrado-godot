@@ -1,0 +1,19 @@
+{
+  "name": "el-grito-sagrado-godot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Native Godot 4 port of the browser real-time strategy game El Grito Sagrado",
+  "license": "MIT",
+  "scripts": {
+    "fetch": "node tools/bajar.mjs",
+    "verify": "node tools/verificar.mjs",
+    "data": "node tools/extract_data.mjs",
+    "assets": "node tools/prepare_assets.mjs",
+    "setup": "node tools/setup.mjs",
+    "theme": "godot --headless --path godot res://ui/theme_builder.tscn",
+    "test": "godot --headless --path godot res://tests/smoke.tscn"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

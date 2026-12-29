@@ -1,0 +1,57 @@
+extends Control
+
+var _back := "main_menu"
+
+func build(args: Dictionary) -> void:
+	_back = str(args.get("back", "main_menu"))
+	var dim := ColorRect.new()
+	dim.color = Style.BG
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
+	var root := MarginContainer.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_theme_constant_override("margin_left", 60)
+	root.add_theme_constant_override("margin_top", 26)
+	root.add_theme_constant_override("margin_right", 60)
+	root.add_theme_constant_override("margin_bottom", 26)
+	add_child(root)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	root.add_child(column)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 16)
+	var back := Style.button("← Volver", "wood", 18)
+	back.pressed.connect(func() -> void: Navigator.go(_back))
+	header.add_child(back)
+	header.add_child(Style.title("Créditos", 34))
+	column.add_child(header)
+	var panel := Style.panel(Color(Style.BG_SOFT, 0.9))
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(panel)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(scroll)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 10)
+	scroll.add_child(body)
+
+	body.add_child(Style.title("El Grito Sagrado", 32))
+	body.add_child(Style.wrapped("Juego de estrategia sobre la historia argentina, creado por Ignacio Becerra. El original, con sus quince misiones, su música y sus textos, vive en elgritosagrado.com.", 20, Style.CREAM))
+	body.add_child(Style.label("Port nativo en Godot", 24, Style.GOLD, "bold"))
+	body.add_child(Style.wrapped("Esta versión reescribe el juego en Godot 4 con GDScript: interfaz, mapa, unidades, economía, combate y audio corren de forma nativa, sin navegador. Usa los mismos datos, textos, sprites, escenarios y sonidos del original.", 20, Style.CREAM))
+	body.add_child(Style.label("Tecnología", 24, Style.GOLD, "bold"))
+	body.add_child(Style.wrapped("Godot Engine 4 (MIT). Tipografías Alegreya, Alegreya Sans y Alegreya SC, de Juan Pablo del Peral para Huerta Tipográfica (SIL Open Font License 1.1).", 20, Style.CREAM))
+	body.add_child(Style.label("Materiales derivados de 0 A.D.", 24, Style.GOLD, "bold"))
+	body.add_child(Style.wrapped("Algunas láminas de personas, jinetes y animales, los suelos, los cuadros de escena y parte de los efectos y ambientes derivan de 0 A.D., © Wildfire Games y colaboradores (play0ad.com), bajo licencia Creative Commons Atribución-CompartirIgual 3.0. Fueron modificados por El Grito Sagrado y se ofrecen bajo la misma licencia.", 20, Style.CREAM))
+	body.add_child(Style.label("Música, voces y textos", 24, Style.GOLD, "bold"))
+	body.add_child(Style.wrapped("Los doce temas musicales, las voces sintéticas y los textos son originales de El Grito Sagrado. Los créditos completos y las licencias de cada material están en el sitio original.", 20, Style.CREAM))
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 12)
+	body.add_child(buttons)
+	var site := Style.button("Visitar el sitio original", "wood", 18)
+	site.pressed.connect(func() -> void: OS.shell_open("https://elgritosagrado.com/"))
+	buttons.add_child(site)
+	var licenses := Style.button("Créditos y licencias completos", "wood", 18)
+	licenses.pressed.connect(func() -> void: OS.shell_open("https://elgritosagrado.com/creditos/"))
+	buttons.add_child(licenses)

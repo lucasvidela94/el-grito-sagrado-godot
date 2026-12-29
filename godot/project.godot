@@ -1,0 +1,40 @@
+config_version=5
+
+[application]
+
+config/name="El Grito Sagrado"
+config/description="Port nativo en Godot del juego de estrategia El Grito Sagrado."
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://icon.png"
+boot_splash/bg_color=Color(0.09, 0.043, 0.027, 1)
+boot_splash/show_image=false
+
+[autoload]
+
+GameData="*res://autoload/game_data.gd"
+Audio="*res://autoload/audio.gd"
+Settings="*res://autoload/settings.gd"
+Navigator="*res://autoload/navigator.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/vsync/vsync_mode=1
+
+[gui]
+
+theme/custom="res://ui/theme.tres"
+snap_controls_to_pixel=false
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.09, 0.043, 0.027, 1)
+textures/canvas_textures/default_texture_filter=1

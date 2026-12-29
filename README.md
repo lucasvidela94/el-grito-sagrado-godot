@@ -1,0 +1,133 @@
+# El Grito Sagrado · port nativo en Godot
+
+Port **plenamente nativo** a Godot 4 del juego de estrategia en tiempo real *El Grito Sagrado* (1520–1916), creado por [Ignacio Becerra](https://www.linkedin.com/in/ignacio-becerra-528761252) y publicado gratis en [elgritosagrado.com](https://elgritosagrado.com/).
+
+Nada de WebView ni de navegador en tiempo de ejecución: la interfaz, el mapa, las unidades, la economía, el combate y el audio corren en **Godot 4.7 con GDScript**, usando los mismos datos, textos, sprites, escenarios y sonidos del original.
+
+![Menú principal](docs/screenshots/menu.jpg)
+
+## Estado del port
+
+| Área | Estado |
+|---|---|
+| Menú principal, Opciones, Créditos, Códice (136 personajes con retrato) | ✅ Nativo |
+| Campaña: 15 misiones con sus fechas, textos, personajes y música | ✅ Nativas como escenarios jugables |
+| Batalla RTS: mapa procedural, selección, órdenes, recolección, construcción, entrenamiento, combate, oleadas, victoria/derrota, minimapa | ✅ Nativo |
+| Audio: música (12 temas), efectos y variantes (paquetes del original) | ✅ Vía buses `Music` / `SFX` |
+| Guardado de partida, niebla de guerra, tecnologías, héroes, navegación | ⏳ Pendiente |
+| Guiones propios de cada misión (diálogos, eventos, mapas históricos) | ⏳ Pendiente: hoy cada misión corre como escenario de escaramuza con sus textos y su elenco de época |
+
+![Campaña](docs/screenshots/campaign.jpg)
+![Briefing de misión](docs/screenshots/briefing.jpg)
+![Batalla](docs/screenshots/battle.jpg)
+![Códice](docs/screenshots/codex.jpg)
+
+## Cómo jugarlo
+
+Requisitos: **Godot 4.7+**, **Node 20+** y **ffmpeg** (para cortar los clips de audio del original). Los assets originales no se distribuyen en este repo: el script de setup los descarga del sitio oficial y los prepara.
+
+```bash
+git clone <url-de-este-repo>
+cd el-grito-sagrado-godot
+node tools/setup.mjs        # descarga espejo, verifica, extrae datos, arma assets e importa en Godot
+godot --path godot          # o abrí godot/project.godot en el editor
+```
+
+Atajos de desarrollo para capturas y pruebas:
+
+```bash
+godot --path godot -- --goto=battle --demo --shot=/tmp/battle.png --wait=7
+godot --path godot -- --goto=campaign --shot=/tmp/campaign.png
+```
+
+### Controles
+
+- **Clic izquierdo**: seleccionar unidad o edificio; arrastrar para seleccionar en bloque.
+- **Clic derecho**: mover, atacar, recolectar (puntero sobre recursos), construir (sobre un sitio en obra).
+- **Rueda**: zoom. **WASD / flechas**: mover cámara. **Minimapa**: clic para saltar.
+- **Esc**: cancelar colocación, cerrar pausa o abrir el menú de pausa. **F11**: pantalla completa.
+- Con obreros seleccionados aparecen los botones de construcción; con un edificio propio seleccionado, los de entrenamiento.
+
+## Arquitectura
+
+```
+godot/
+  main.tscn, main/main.gd        Escena raíz: cambio de pantalla con fundido, flags de desarrollo (--goto, --shot, --demo)
+  autoload/
+    game_data.gd                 GameData: carga y valida JSON generados; expone definiciones tipadas
+    audio.gd                     Audio: buses Music/SFX, música con loop, clips con variantes aleatorias
+    settings.gd                  Settings: configuración persistente (user://settings.cfg), F11
+    navigator.gd                 Navigator: señal screen_requested + go(pantalla, args)
+  defs/
+    unit_def.gd, building_def.gd, node_def.gd   Definiciones tipadas (parseo único de los JSON)
+    scenario.gd                  Scenario + Scenario.Side (escenario jugable tipado)
+    scenarios.gd                 Content: arma los 15 escenarios de campaña y los 3 de modo libre
+  battle/
+    battle_grid.gd               Rejilla de solidez + A* (AStarGrid2D)
+    economy.gd                   Monederos, pagos, recolección total
+    combat.gd                    Cálculo de daño y bonificaciones por clase
+    wave_director.gd             Oleadas enemigas
+    battle_camera.gd             Cámara: paneo, zoom, límites
+    terrain.gd                   Terreno proyectado (texturas de suelo del original)
+    sheet_anim.gd                Animación por láminas + tinte de equipo por shader
+    unit.gd, building.gd, resource_node.gd   Entidades tipadas
+    world_overlay.gd, minimap.gd, hud.gd     HUD y overlays
+  screens/
+    main_menu/, campaign/, codex/, options/, credits/, battle/   Una carpeta por pantalla
+  ui/
+    theme.tres                   Tema centralizado (variaciones ButtonRed, ButtonWood, ButtonGhost, ButtonGreen…)
+    theme_builder.gd/.tscn       Genera theme.tres (npm run theme)
+    style.gd                     Paleta, fuentes y helpers de widgets que consumen el tema
+    fonts/                       Alegreya, Alegreya Sans y Alegreya SC (OFL) + licencias
+  shaders/team_tint.gdshader     Color de equipo con máscara
+  tests/smoke_test.gd/.tscn      Pruebas headless (unitarias + contenido + integración)
+  generated/                     Datos, assets y clips (ignorado por git; lo reconstruye tools/)
+```
+
+### Flujo de datos
+
+1. `tools/bajar.mjs` baja el sitio `/jugar/` a `web/` y `tools/verificar.mjs` chequea integridad (tipos, referencias, hashes).
+2. `tools/extract_data.mjs` importa los módulos de datos del original en Node y los vuelca a `godot/generated/data/*.json`.
+3. `tools/prepare_assets.mjs` separa las máscaras de equipo de las láminas, copia texturas/música/fuentes y corta los clips de voz y efectos con ffmpeg.
+4. `GameData` parsea los JSON una sola vez a `UnitDef` / `BuildingDef` / `NodeDef`; `Scenarios` construye objetos `Scenario` tipados. El resto del código no toca diccionarios con claves cortas.
+
+### Dónde tocar
+
+- **Balance, composición de misiones u oleadas**: `godot/defs/scenarios.gd` (los textos de misión vienen de `campaign.json`).
+- **Reglas puras**: `godot/battle/{battle_grid,economy,combat,wave_director}.gd` + sus pruebas en `godot/tests/smoke_test.gd`.
+- **Entidades**: `godot/battle/{unit,building,resource_node}.gd`.
+- **UI / estilo**: cambiá `godot/ui/theme_builder.gd` y regenerá con `npm run theme`; las pantallas viven en `godot/screens/<nombre>/`.
+- **Assets**: agregá o cambiá pasos en `tools/prepare_assets.mjs`; nunca edites `godot/generated/` a mano.
+
+## Pruebas
+
+```bash
+npm test        # godot --headless --path godot res://tests/smoke.tscn
+```
+
+Cubre rejilla y A*, economía, combate, oleadas, validez de los 15 escenarios de campaña y los 3 de modo libre (ids de unidades/edificios/entrenamientos y sprites existentes) y una batalla de integración (recolección, entrenamiento, construcción, combate y limpieza de muertos).
+
+## Herramientas
+
+| Script | Qué hace |
+|---|---|
+| `tools/bajar.mjs` | Baja el espejo de `/jugar/` y `/e/` a `web/` |
+| `tools/verificar.mjs` | Verifica el espejo (tipos, referencias, hashes) y escribe `web/manifiesto.sha256` |
+| `tools/extract_data.mjs` | Vuelca los datos del juego original a JSON |
+| `tools/prepare_assets.mjs` | Arma `godot/generated/{data,assets,audio_clips}` |
+| `tools/setup.mjs` | Corre todo lo anterior e importa el proyecto en Godot |
+
+## Créditos y licencias
+
+**El Grito Sagrado** es una obra de **Ignacio Becerra**: juego, textos, música, voces, edificios, mapas, interfaz e ilustraciones. Sitio oficial: [elgritosagrado.com](https://elgritosagrado.com/) · [Créditos y licencias completos](https://elgritosagrado.com/creditos/).
+
+Este repositorio es un port no oficial y no está afiliado al autor original. **No redistribuye** el código ni los assets del juego: los scripts de `tools/` los descargan del sitio oficial para armar el proyecto en tu máquina.
+
+- **Materiales derivados de 0 A.D.** — © [Wildfire Games](https://wildfiregames.com/) y colaboradores ([play0ad.com](https://play0ad.com/)), licencia [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). El original indica allí qué láminas de personas, jinetes y animales, suelos, cuadros de escena y sonidos derivan de 0 A.D.; en este port se usan tal cual los publica El Grito Sagrado y quedan bajo la misma licencia.
+- **Tipografías** — Alegreya, Alegreya Sans y Alegreya SC, de Juan Pablo del Peral para Huerta Tipográfica, SIL Open Font License 1.1. Se incluyen en `godot/ui/fonts/` con sus licencias.
+- **Motor** — [Godot Engine](https://godotengine.org/), licencia MIT.
+- **Código de este port** — licencia MIT, ver [LICENSE](LICENSE).
+
+## Auditoría
+
+La arquitectura se validó con una revisión por pares de solo lectura (parley con Claude Code · Opus 5.6) antes y después de la reestructuración. La primera ronda marcó, entre otros puntos, limpiar entidades muertas de los registros, mover el proyecto a `generated/`, tipar datos y entidades, extraer servicios de `battle.gd` y centralizar el tema; todo eso quedó aplicado en esta versión.

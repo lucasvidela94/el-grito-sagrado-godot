@@ -1,0 +1,14 @@
+node_modules/
+web/
+build/
+
+godot/.godot/
+godot/generated/
+godot/icon.png
+godot/icon.png.import
+godot/tools/.cache/
+tools/.cache/
+
+*.tmp
+*.log
+.DS_Store
