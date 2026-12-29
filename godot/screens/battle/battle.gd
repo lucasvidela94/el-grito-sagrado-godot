@@ -26,6 +26,7 @@ var grid: BattleGrid
 var economy: Economy = Economy.new()
 var waves: WaveDirector = WaveDirector.new()
 var units: Array[Unit] = []
+var dying: Array[Unit] = []
 var buildings: Array[Building] = []
 var nodes: Array[ResourceNode] = []
 var selected_units: Array[Unit] = []
@@ -86,7 +87,7 @@ func build(args: Dictionary) -> void:
 	world.add_child(ghost)
 	grid = BattleGrid.new(map_size)
 	var drag_canvas := CanvasLayer.new()
-	drag_canvas.layer = 20
+	drag_canvas.layer = 5
 	add_child(drag_canvas)
 	drag_layer = Control.new()
 	drag_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -157,7 +158,9 @@ func team_color(team_id: int) -> Color:
 		return scenario.player.color
 	return scenario.enemy.color
 
-func extra_trains(type_key: String) -> Array:
+func extra_trains(team_id: int, type_key: String) -> Array:
+	if team_id != 1:
+		return []
 	return scenario.player.trains.get(type_key, [])
 
 func _create_building(team_id: int, type_key: String, top_left: Vector2i, built: bool) -> Building:
@@ -423,6 +426,7 @@ func on_attack(attacker: Node2D, _target: Node2D, ranged: bool) -> void:
 func on_unit_died(unit: Unit) -> void:
 	selected_units.erase(unit)
 	units.erase(unit)
+	dying.append(unit)
 	if unit.team == 1:
 		stats.losses = int(stats.losses) + 1
 	else:
@@ -872,6 +876,11 @@ func _process(delta: float) -> void:
 		for candidate in units.duplicate():
 			if is_instance_valid(candidate):
 				(candidate as Unit).tick(delta)
+		for candidate in dying.duplicate():
+			if is_instance_valid(candidate):
+				(candidate as Unit).tick(delta)
+			else:
+				dying.erase(candidate)
 		_separate_units(delta)
 		for candidate in buildings.duplicate():
 			if is_instance_valid(candidate):

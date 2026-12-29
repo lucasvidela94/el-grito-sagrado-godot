@@ -7,7 +7,7 @@ var _scale := 1.0
 var _offset := Vector2.ZERO
 var _last_size := Vector2.ZERO
 
-func setup(owner_battle: Node) -> void:
+func setup(owner_battle: BattleScreen) -> void:
 	battle = owner_battle
 	custom_minimum_size = Vector2(196, 156)
 	mouse_filter = Control.MOUSE_FILTER_STOP

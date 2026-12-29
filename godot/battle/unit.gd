@@ -149,31 +149,50 @@ func _set_path(point: Vector2) -> void:
 	path_goal = point
 	repath_timer = 0.45
 
+func _next_cell_is_open(target_point: Vector2) -> bool:
+	var direction := target_point - spot
+	var length := direction.length()
+	if length < 0.001:
+		return true
+	var probe := spot + direction / length * minf(0.55, length)
+	return not battle.is_solid(Vector2i(floori(probe.x), floori(probe.y)))
+
 func _approach(point: Vector2, stop_dist: float, delta: float) -> bool:
 	if spot.distance_to(point) <= stop_dist:
 		return true
-	var exhausted := path_index >= path.size()
-	if path.is_empty() or exhausted or (repath_timer <= 0.0 and path_goal.distance_to(point) > 0.45):
+	var route_done := path.is_empty() or path_index >= path.size()
+	var goal_moved := path_goal.distance_to(point) > 0.45
+	if repath_timer <= 0.0 and (route_done or goal_moved):
 		_set_path(point)
 	var arrived := _step(delta)
-	if arrived or path.is_empty():
-		var to := point - spot
-		var d := to.length()
-		if d > stop_dist:
-			var step := minf(d - stop_dist, speed * delta)
-			heading = atan2(to.x, to.y)
-			spot += to / d * step
-			position = Iso.project(spot.x, spot.y)
-		return spot.distance_to(point) <= stop_dist + 0.06
-	return false
+	if not arrived:
+		return false
+	var to := point - spot
+	var distance := to.length()
+	if distance > stop_dist and _next_cell_is_open(point):
+		var step := minf(distance - stop_dist, speed * delta)
+		heading = atan2(to.x, to.y)
+		spot += to / distance * step
+		position = Iso.project(spot.x, spot.y)
+	return spot.distance_to(point) <= stop_dist + 0.06
 
 func _tick_move(delta: float) -> void:
-	if path.is_empty() and spot.distance_to(order.get("point", spot)) > 0.1:
-		_set_path(order.get("point", spot))
-	if _step(delta):
-		path.clear()
-		order = {}
-		state = "idle"
+	var point: Vector2 = order.get("point", spot)
+	if spot.distance_to(point) > 0.1 and (path.is_empty() or path_index >= path.size()) and repath_timer <= 0.0:
+		_set_path(point)
+	if not _step(delta):
+		return
+	var to := point - spot
+	var distance := to.length()
+	if distance > 0.12 and _next_cell_is_open(point):
+		var step := minf(distance, speed * delta)
+		heading = atan2(to.x, to.y)
+		spot += to / distance * step
+		position = Iso.project(spot.x, spot.y)
+		return
+	path.clear()
+	order = {}
+	state = "idle"
 
 func _tick_attack(delta: float) -> void:
 	if target == null or not is_instance_valid(target) or not target.alive:

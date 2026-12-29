@@ -52,7 +52,7 @@ godot --path godot -- --goto=campaign --shot=/tmp/campaign.png
 
 ```
 godot/
-  main.tscn, main/main.gd        Escena raíz: cambio de pantalla con fundido, flags de desarrollo (--goto, --shot, --demo)
+  main/main.tscn, main/main.gd   Escena raíz: cambio de pantalla con fundido, flags de desarrollo (--goto, --shot, --demo)
   autoload/
     game_data.gd                 GameData: carga y valida JSON generados; expone definiciones tipadas
     audio.gd                     Audio: buses Music/SFX, música con loop, clips con variantes aleatorias
@@ -73,7 +73,7 @@ godot/
     unit.gd, building.gd, resource_node.gd   Entidades tipadas
     world_overlay.gd, minimap.gd, hud.gd     HUD y overlays
   screens/
-    main_menu/, campaign/, codex/, options/, credits/, battle/   Una carpeta por pantalla
+    <nombre>/<nombre>.tscn + .gd  Una escena por pantalla: main_menu, campaign, codex, options, credits, battle
   ui/
     theme.tres                   Tema centralizado (variaciones ButtonRed, ButtonWood, ButtonGhost, ButtonGreen…)
     theme_builder.gd/.tscn       Genera theme.tres (npm run theme)

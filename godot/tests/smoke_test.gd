@@ -30,6 +30,7 @@ func _ready() -> void:
 	_test_waves()
 	_test_content()
 	_test_battle()
+	_test_walled_target()
 	print("smoke: result")
 	if failures.is_empty():
 		print("SMOKE OK")
@@ -208,5 +209,50 @@ func _test_battle() -> void:
 	check(not dummy.alive or dummy.hp < hp_before or int(battle.stats.kills) > kills_before, "military damages an enemy")
 	check(not battle.units.has(dummy), "dead units leave the registry")
 
-	var guard_range: Node2D = battle.find_enemy_near(2, battle.player_base, 30.0)
-	check(guard_range == null or guard_range is Unit or guard_range is Building, "nearest enemy query returns an entity")
+	battle._spawn_unit(2, "amotinado", battle.player_base + Vector2(2.5, 3.0))
+	var found_enemy: Node2D = battle.find_enemy_near(1, battle.player_base, 12.0)
+	check(found_enemy != null and found_enemy.team == 2, "find_enemy_near finds an enemy near the base")
+	var empty_enemy: Node2D = battle.find_enemy_near(1, Vector2(3.0, 3.0), 1.0)
+	check(empty_enemy == null, "find_enemy_near returns null in an empty area")
+
+	var victim: Unit = battle._spawn_unit(2, "amotinado", military[0].spot + Vector2(1.2, 0.0))
+	victim.take_damage(999.0)
+	check(battle.dying.has(victim) and victim.state == "dead", "dead unit moves to the dying list")
+	var first_frame: int = victim.anim.frame_index
+	step(battle, 0.35)
+	check(is_instance_valid(victim) and victim.anim.frame_index > first_frame, "death animation advances after removal from registry")
+	battle.queue_free()
+
+func _test_walled_target() -> void:
+	print("unit: walled-off target")
+	var battle := Control.new()
+	battle.set_script(load(BATTLE_SCRIPT))
+	battle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(battle)
+	battle.build({"scenario": Scenarios.campaign_mission(0), "auto_start": true})
+	battle.set_process(false)
+	var probe: Unit = battle._spawn_unit(2, "amotinado", battle.player_base + Vector2(2.5, 3.0))
+	check(battle.find_enemy_near(1, battle.player_base, 12.0) == probe, "find_enemy_near returns the closest enemy")
+	var cell := Vector2i(30, 40)
+	var wall := RefCounted.new()
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			if dx == 0 and dz == 0:
+				continue
+			battle.grid.block(cell + Vector2i(dx, dz), wall)
+	var sealed: Vector2 = Vector2(cell.x + 0.5, cell.y + 0.5)
+	var target: Unit = battle._spawn_unit(2, "amotinado", sealed)
+	var attacker: Unit = battle._spawn_unit(1, "leal", sealed + Vector2(4.0, 0.0))
+	attacker.order_attack(target)
+	var entered_solid := false
+	step(battle, 6.0)
+	if not is_instance_valid(attacker):
+		failures.append("attacker unexpectedly freed")
+	for i in 30:
+		battle._process(0.1)
+		if is_instance_valid(attacker) and battle.grid.is_solid(Vector2i(floori(attacker.spot.x), floori(attacker.spot.y))):
+			entered_solid = true
+	check(is_instance_valid(attacker) and attacker.alive and target.alive, "both units survive behind the wall")
+	check(not entered_solid, "attacker never steps into a solid cell")
+	check(is_instance_valid(attacker) and attacker.spot.distance_to(sealed) > 1.6, "attacker stays outside the sealed cell")
+	battle.queue_free()

@@ -45,7 +45,7 @@ func setup(owner_battle: Node, type_name: String, team_id: int, top_left: Vector
 	drop_kinds = def.drop_kinds
 	for entry in def.trains:
 		trains.append(entry)
-	for entry in battle.extra_trains(type_name):
+	for entry in battle.extra_trains(team, type_name):
 		if not trains.has(entry):
 			trains.append(entry)
 	atk = def.attack

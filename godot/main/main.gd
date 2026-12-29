@@ -1,12 +1,12 @@
 extends Node
 
 const SCREENS := {
-	"main_menu": "res://screens/main_menu/main_menu.gd",
-	"campaign": "res://screens/campaign/campaign.gd",
-	"codex": "res://screens/codex/codex.gd",
-	"options": "res://screens/options/options.gd",
-	"credits": "res://screens/credits/credits.gd",
-	"battle": "res://screens/battle/battle.gd",
+	"main_menu": "res://screens/main_menu/main_menu.tscn",
+	"campaign": "res://screens/campaign/campaign.tscn",
+	"codex": "res://screens/codex/codex.tscn",
+	"options": "res://screens/options/options.tscn",
+	"credits": "res://screens/credits/credits.tscn",
+	"battle": "res://screens/battle/battle.tscn",
 }
 
 var screen: Control = null
@@ -89,10 +89,8 @@ func _swap(screen_name: String, args: Dictionary) -> void:
 	if not SCREENS.has(screen_name):
 		push_error("Unknown screen: " + screen_name)
 		return
-	var node := Control.new()
-	node.name = screen_name.to_pascal_case()
-	node.set_anchors_preset(Control.PRESET_FULL_RECT)
-	node.set_script(load(SCREENS[screen_name]))
+	var packed: PackedScene = load(SCREENS[screen_name])
+	var node := packed.instantiate() as Control
 	add_child(node)
 	screen = node
 	if node.has_method("build"):
