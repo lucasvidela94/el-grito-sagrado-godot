@@ -33,6 +33,7 @@ if (only.size === 0 || only.has('import')) {
 	}
 	try {
 		run('Import Godot project', godot, ['--headless', '--path', project, '--import']);
+		run('Re-import Godot project (theme fonts settle on first run)', godot, ['--headless', '--path', project, '--import']);
 	} catch (error) {
 		console.error('\nGodot import failed. Is Godot 4.7+ on PATH? Set GODOT=/path/to/godot if needed.');
 		process.exit(1);
