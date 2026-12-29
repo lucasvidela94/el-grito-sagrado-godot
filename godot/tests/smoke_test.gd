@@ -58,8 +58,28 @@ func _test_content() -> void:
 			scenario_errors.append("sprite " + def.sprite_key)
 	check(scenario_errors.is_empty(), "every unit sprite exists")
 	var first := Scenarios.campaign_mission(0)
-	check(first.title == "El estrecho" and first.intro_lines.size() > 0, "mission 01 has title and intro lines")
+	check(first.title == "El estrecho" and first.intro_lines.size() == 5, "mission 01 has title and 5 intro lines")
 	check(Scenarios.campaign_mission(14).title != "", "15th mission scenario valid")
+	var with_intro := 0
+	var missing_voice: Array[String] = []
+	var silent_music: Array[String] = []
+	for index in GameData.missions.size():
+		var scenario := Scenarios.campaign_mission(index)
+		if scenario.intro_lines.is_empty():
+			continue
+		with_intro += 1
+		if scenario.music == "":
+			silent_music.append(scenario.id)
+		for line in scenario.intro_lines:
+			var voice := str(line.get("voice", ""))
+			if voice != "" and GameData.clips.has(scenario.id) and not GameData.clips[scenario.id].has(voice):
+				missing_voice.append(scenario.id + ":" + voice)
+	check(with_intro == 15, "every campaign mission has intro lines (%d)" % with_intro)
+	check(missing_voice.is_empty(), "every intro line has a voice clip (%s)" % ", ".join(missing_voice.slice(0, 3)))
+	check(silent_music.is_empty(), "every campaign mission has a music track (%s)" % ", ".join(silent_music.slice(0, 3)))
+	var last := Scenarios.campaign_mission(14)
+	check(last.player.units.has("inmigrante") and last.player.trains.has("campamento"), "m12 roster comes from mission data")
+	check(Scenarios.campaign_mission(10).player.trains.has("corral"), "m09 trains jinetes from its corral")
 
 func _check_scenario(scenario: Scenario, errors: Array[String]) -> void:
 	if GameData.clips.is_empty():
@@ -76,7 +96,7 @@ func _check_scenario(scenario: Scenario, errors: Array[String]) -> void:
 			for unit_id in typed_side.trains[building_id]:
 				if not GameData.has_unit(str(unit_id)):
 					errors.append(scenario.id + ":train:" + str(unit_id))
-	if not GameData.fichas.has(Scenarios.MISSING_SPRITES[0]) and not GameData.fichas.has("vaca"):
+	if not GameData.fichas.has("vaca"):
 		errors.append("sprite data missing")
 
 func _test_battle() -> void:
@@ -92,7 +112,7 @@ func _test_battle() -> void:
 	check(battle.player_camp != null and battle.enemy_camp != null, "both camps placed")
 	check(battle.nodes.size() > 80, "resources scattered (%d)" % battle.nodes.size())
 	check(battle.pop_cap(1) >= 10, "pop cap includes camp")
-	check(int(battle.economy.amount(1, "c")) == 80 and int(battle.economy.amount(1, "m")) == 180, "starting resources")
+	check(int(battle.economy.amount(1, "c")) == 80 and int(battle.economy.amount(1, "m")) == 140, "starting resources")
 
 	var workers: Array[Unit] = []
 	var military: Array[Unit] = []
@@ -242,6 +262,9 @@ func _test_walled_target() -> void:
 	battle.enemy_camp.take_damage(100000.0)
 	check(battle.finished, "destroying the enemy camp ends the battle")
 	check(battle.hud.is_modal_open(), "victory modal is shown")
+	check(Progress.is_won("m01"), "winning a campaign mission marks it as won")
+	Progress.won.erase("m01")
+	Progress.save_progress()
 	battle.queue_free()
 	await get_tree().process_frame
 	_test_defeat()

@@ -7,6 +7,7 @@ const SCREENS := {
 	"options": "res://screens/options/options.tscn",
 	"credits": "res://screens/credits/credits.tscn",
 	"battle": "res://screens/battle/battle.tscn",
+	"story": "res://screens/story/story.tscn",
 }
 
 var screen: Control = null
@@ -37,6 +38,8 @@ func _parse_dev_args() -> void:
 			_dev["demo"] = true
 		elif arg == "--briefing":
 			_dev["briefing"] = true
+		elif arg.begins_with("--mission="):
+			_dev["mission"] = arg.trim_prefix("--mission=")
 
 func _build_fade() -> void:
 	var layer := CanvasLayer.new()
@@ -56,6 +59,8 @@ func _open_dev_screen() -> void:
 			_swap("battle", {"scenario": Scenarios.campaign_mission(0), "auto_start": auto_start, "demo": demo})
 		"skirmish":
 			_swap("battle", {"scenario": Scenarios.skirmish(1), "auto_start": auto_start, "demo": demo})
+		"story":
+			_swap("story", {"scenario": Scenarios.campaign_mission(int(_dev.get("mission", "0")))})
 		_:
 			_swap(str(_dev.get("goto", "main_menu")), {})
 

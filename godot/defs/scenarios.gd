@@ -2,7 +2,14 @@ class_name Scenarios
 extends RefCounted
 
 const SKIRMISH_NAMES := ["Tranquila", "Pareja", "Brava"]
-const MISSING_SPRITES := ["cueros"]
+const MUSIC_MAP := {
+	"cruce": "andina", "fiesta": "tango", "pampa": "criolla", "campo": "criolla", "milonga": "criolla",
+	"ciudad": "tango", "puerto": "tango", "guerra": "batalla", "combate": "batalla", "carga": "batalla",
+	"sigilo": "tension", "noche": "tension", "final": "triunfo", "relato": "fogon", "cuento": "fogon",
+	"gauchos": "fogon", "rio": "mar", "paz": "calma", "marcha": "andina",
+}
+const DEFAULT_BUILD := ["rancho", "cuartel", "fogon", "cruz", "palenque", "mangrullo"]
+const DEFAULT_WORKER := "aldeano"
 
 static func campaign_mission(index: int) -> Scenario:
 	var missions: Array = GameData.missions
@@ -12,7 +19,12 @@ static func campaign_mission(index: int) -> Scenario:
 	var id := str(meta.get("id", "m%02d" % (index + 1)))
 	var year := int(str(meta.get("year", "1800")))
 	var act := int(meta.get("act", 0))
-	var roster := _roster(id, year)
+	var base := _base_roster(id, year)
+	var narrative: Dictionary = GameData.missions_narrative.get(id, {})
+	var roster := base
+	if not narrative.is_empty():
+		roster = _player_roster_from_narrative(narrative, year)
+
 	var scenario := Scenario.new()
 	scenario.id = id
 	scenario.index = index
@@ -24,7 +36,7 @@ static func campaign_mission(index: int) -> Scenario:
 	scenario.brief = str(meta.get("summary", ""))
 	scenario.play = str(meta.get("play", ""))
 	scenario.objective = "Destruí el campamento enemigo."
-	scenario.music = "mar" if index == 0 else ("calma" if act < 2 else "criolla")
+	scenario.music = _music_track("mar" if index == 0 else ("calma" if act < 2 else "criolla"))
 	scenario.biome = _biome(id, year)
 	scenario.seed_value = year * 31 + index * 7 + 11
 	scenario.map_size = 76
@@ -36,28 +48,32 @@ static func campaign_mission(index: int) -> Scenario:
 	scenario.player.resources = {"c": 120.0, "m": 160.0, "p": 40.0, "l": 60.0}
 	for unit_id in roster["start_units"]:
 		scenario.player.units.append(str(unit_id))
-	for building_id in roster["start_buildings"]:
-		scenario.player.buildings.append(str(building_id))
 	for building_id in roster["build"]:
 		scenario.player.build.append(str(building_id))
 	scenario.player.trains = roster["trains"]
+	scenario.player.buildings.append("campamento")
+	if roster["build"].has("fogon"):
+		scenario.player.buildings.append("fogon")
 
 	scenario.enemy.display_name = "Fuerzas enemigas"
 	scenario.enemy.color = Style.ENEMY_COLOR
-	for unit_id in roster["enemy_units"]:
+	for unit_id in base["enemy_units"]:
 		scenario.enemy.units.append(str(unit_id))
 	var enemy_buildings: Array = ["campamento", "palenque", "mangrullo"] if index == 0 else ["campamento", "palenque", "palenque", "mangrullo"]
 	for building_id in enemy_buildings:
 		scenario.enemy.buildings.append(str(building_id))
-	scenario.enemy.trains = roster["enemy_trains"]
+	scenario.enemy.trains = base["enemy_trains"]
 	scenario.enemy.wave_interval = maxf(26.0, 46.0 - index * 1.2)
 	scenario.enemy.wave_size = 2 + index / 4
 	scenario.enemy.wave_growth = 1 + int(index / 5)
-	for unit_id in roster["enemy_wave"]:
+	for unit_id in base["enemy_wave"]:
 		scenario.enemy.wave_units.append(str(unit_id))
 
+	if not narrative.is_empty():
+		_apply_narrative(scenario, narrative)
 	if id == "m01":
-		_apply_mission_01(scenario)
+		scenario.objective = "Sofocá el motín: destruí el campamento de los capitanes amotinados."
+		scenario.defeat_text = "El campamento de Magallanes cayó en manos de los amotinados."
 	return scenario
 
 static func skirmish(difficulty: int) -> Scenario:
@@ -105,39 +121,149 @@ static func skirmish(difficulty: int) -> Scenario:
 		scenario.enemy.wave_units.append(unit_id)
 	return scenario
 
-static func _apply_mission_01(scenario: Scenario) -> void:
-	var data01: Dictionary = GameData.mission01
-	var players: Array = data01.get("players", [])
+static func _apply_narrative(scenario: Scenario, narrative: Dictionary) -> void:
+	var players: Array = narrative.get("players", [])
 	if players.size() > 0:
-		scenario.player.display_name = str(players[0].get("name", scenario.player.display_name))
-		var res: Dictionary = players[0].get("res", {})
-		scenario.player.resources = {
-			"c": float(res.get("c", 80)),
-			"m": float(res.get("m", 60)) + 120.0,
-			"p": 30.0,
-			"l": float(res.get("l", 60)),
-		}
+		var first: Dictionary = players[0]
+		scenario.player.display_name = str(first.get("name", scenario.player.display_name))
+		var res: Dictionary = first.get("res", {}) if first.get("res") != null else {}
+		if not res.is_empty():
+			scenario.player.resources = {
+				"c": maxf(float(res.get("c", 80)), 80.0),
+				"m": maxf(float(res.get("m", 140)), 140.0),
+				"p": maxf(float(res.get("p", 40)), 40.0),
+				"l": maxf(float(res.get("l", 40)), 40.0),
+			}
 	if players.size() > 1:
 		scenario.enemy.display_name = str(players[1].get("name", scenario.enemy.display_name))
-	scenario.music = str(data01.get("music", "mar"))
-	scenario.objective = "Sofocá el motín: destruí el campamento de los capitanes amotinados."
-	scenario.defeat_text = "El campamento de Magallanes cayó en manos de los amotinados."
-	scenario.intro_lines = _intro_lines(data01)
+	var music := _music_track(str(narrative.get("music", "")))
+	if music != "":
+		scenario.music = music
+	scenario.intro_lines = _intro_lines(scenario.id, narrative)
+	if str(narrative.get("win_text", "")) != "" and scenario.victory_text == "":
+		scenario.victory_text = str(narrative.get("win_text", ""))
 
-static func _intro_lines(data01: Dictionary) -> Array[Dictionary]:
-	var lines: Dictionary = data01.get("lines", {})
-	var intro: Array = data01.get("intro", [])
+static func _intro_lines(id: String, narrative: Dictionary) -> Array[Dictionary]:
+	var lines: Dictionary = narrative.get("lines", {})
 	var out: Array[Dictionary] = []
-	for beam in intro:
+	for beam in narrative.get("intro", []):
 		var key := str(beam.get("t", ""))
-		if lines.has(key):
-			var entry: Array = lines[key]
-			var speaker := str(entry[0]) if entry.size() > 0 else "narradora"
-			var text := str(entry[1]) if entry.size() > 1 else ""
-			out.append({"speaker": speaker, "name": str(GameData.persona(speaker).get("name", "Narradora")), "text": text})
+		if not lines.has(key):
+			continue
+		var entry: Array = lines[key]
+		var speaker := str(entry[0]) if entry.size() > 0 else "narradora"
+		out.append({
+			"key": key,
+			"speaker": speaker,
+			"name": str(GameData.persona(speaker).get("name", "Narradora")),
+			"text": str(entry[1]) if entry.size() > 1 else "",
+			"image": str(beam.get("img", "")),
+			"voice": "%s_%s" % [id, key],
+		})
 	return out
 
-static func _roster(id: String, year: int) -> Dictionary:
+static func _music_track(raw: String) -> String:
+	if raw == "":
+		return ""
+	var track: String = MUSIC_MAP.get(raw, raw)
+	if ResourceLoader.exists("res://generated/assets/audio/music/%s.mp3" % track):
+		return track
+	if track == "calma":
+		return ""
+	return track
+
+static func _player_roster_from_narrative(narrative: Dictionary, year: int) -> Dictionary:
+	var players: Array = narrative.get("players", [])
+	var first: Dictionary = players[0] if players.size() > 0 else {}
+	var allow: Array = first.get("allow", [])
+	var extra: Dictionary = first.get("extra", {})
+	var swap: Dictionary = first.get("swap", {})
+	var workers: Array[String] = []
+	var military: Array[String] = []
+	var buildable: Array[String] = []
+	for entry in allow:
+		var id := str(entry)
+		if GameData.has_unit(id):
+			var unit_def: UnitDef = GameData.unit(id)
+			if unit_def.worker:
+				workers.append(id)
+			elif unit_def.military:
+				military.append(id)
+		elif GameData.has_building(id):
+			var building_def: BuildingDef = GameData.building(id)
+			if building_def.farm or building_def.water:
+				continue
+			buildable.append(id)
+	var worker := DEFAULT_WORKER
+	if not workers.is_empty():
+		worker = workers[0]
+	elif swap.has(DEFAULT_WORKER):
+		worker = str(swap[DEFAULT_WORKER])
+	if not GameData.has_unit(worker):
+		worker = DEFAULT_WORKER
+	if military.is_empty():
+		military = _fallback_military(year)
+	if buildable.is_empty():
+		for building_id in DEFAULT_BUILD:
+			buildable.append(building_id)
+	var build: Array[String] = ["campamento"]
+	if not buildable.has("fogon"):
+		buildable.append("fogon")
+	for building_id in buildable:
+		if not build.has(building_id):
+			build.append(building_id)
+
+	var trains: Dictionary = {"campamento": [worker]}
+	for building_id in build:
+		var trainable: Array[String] = []
+		if extra.has(building_id):
+			for entry in extra[building_id]:
+				var unit_id := str(entry)
+				if GameData.has_unit(unit_id) and not trainable.has(unit_id):
+					trainable.append(unit_id)
+		if building_id != "campamento":
+			for unit_id in GameData.building(building_id).trains:
+				if GameData.has_unit(unit_id) and not trainable.has(unit_id) and not GameData.unit(unit_id).worker:
+					trainable.append(unit_id)
+		if not trainable.is_empty():
+			trains[building_id] = trainable
+
+	var has_military_trainer := false
+	for building_id in trains.keys():
+		for unit_id in trains[building_id]:
+			if GameData.unit(str(unit_id)).military:
+				has_military_trainer = true
+	if not has_military_trainer:
+		if not build.has("cuartel"):
+			build.append("cuartel")
+		var fallback: Array[String] = []
+		for unit_id in military:
+			if not fallback.has(unit_id) and fallback.size() < 2:
+				fallback.append(unit_id)
+		if not fallback.is_empty():
+			trains["cuartel"] = fallback
+		else:
+			trains["cuartel"] = _fallback_military(year)
+
+	var start_units: Array[String] = []
+	for i in 4:
+		start_units.append(worker)
+	for i in 2:
+		start_units.append(military[i % military.size()])
+	return {
+		"start_units": start_units,
+		"build": build,
+		"trains": trains,
+	}
+
+static func _fallback_military(year: int) -> Array[String]:
+	if year <= 1810:
+		return ["miliciano", "fusilero"]
+	if year <= 1853:
+		return ["fusilero", "granadero"]
+	return ["fusilero", "granadero"]
+
+static func _base_roster(id: String, year: int) -> Dictionary:
 	if id == "m01":
 		return {
 			"start_units": ["marinero", "marinero", "marinero", "marinero", "leal", "leal"],
@@ -147,16 +273,6 @@ static func _roster(id: String, year: int) -> Dictionary:
 			"enemy_units": ["amotinado", "amotinado", "amotinado", "leal"],
 			"enemy_trains": {"campamento": ["amotinado"]},
 			"enemy_wave": ["amotinado", "leal"],
-		}
-	if id == "m02":
-		return {
-			"start_units": ["aldeano", "aldeano", "aldeano", "aldeano", "leal", "leal"],
-			"start_buildings": ["campamento", "fogon"],
-			"build": ["rancho", "fogon", "cruz", "palenque", "mangrullo", "campamento"],
-			"trains": {"campamento": ["aldeano", "leal"]},
-			"enemy_units": ["leal", "leal", "leal"],
-			"enemy_trains": {"campamento": ["leal"]},
-			"enemy_wave": ["leal"],
 		}
 	if year <= 1810:
 		return {

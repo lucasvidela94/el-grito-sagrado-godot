@@ -20,6 +20,7 @@ var sprite_key := ""
 var soft := false
 var wall := false
 var farm := false
+var water := false
 
 static func from_dict(key: StringName, raw: Dictionary) -> BuildingDef:
 	var def := BuildingDef.new()
@@ -45,4 +46,5 @@ static func from_dict(key: StringName, raw: Dictionary) -> BuildingDef:
 	def.soft = int(raw.get("soft", 0)) != 0
 	def.wall = int(raw.get("wall", 0)) != 0
 	def.farm = int(raw.get("farm", 0)) != 0
+	def.water = int(raw.get("waterB", 0)) != 0 or key == &"muelle" or key == &"bocatoma"
 	return def

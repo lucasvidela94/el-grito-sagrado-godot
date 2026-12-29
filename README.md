@@ -13,13 +13,16 @@ Nada de WebView ni de navegador en tiempo de ejecución: la interfaz, el mapa, l
 | Área | Estado |
 |---|---|
 | Menú principal, Opciones, Créditos, Códice (136 personajes con retrato) | ✅ Nativo |
-| Campaña: 15 misiones con sus fechas, textos, personajes y música | ✅ Nativas como escenarios jugables |
+| Campaña: 15 misiones con sus fechas, textos, personajes, música y elenco propio | ✅ Nativas como escenarios jugables |
+| Historia de cada misión: intro con retratos, texto y voces del original; "Saltar historia" | ✅ Nativa (pantalla `story`) |
 | Batalla RTS: mapa procedural, selección, órdenes, recolección, construcción, entrenamiento, combate, oleadas, victoria/derrota, minimapa | ✅ Nativo |
-| Audio: música (12 temas), efectos y variantes (paquetes del original) | ✅ Vía buses `Music` / `SFX` |
-| Guardado de partida, niebla de guerra, tecnologías, héroes, navegación | ⏳ Pendiente |
-| Guiones propios de cada misión (diálogos, eventos, mapas históricos) | ⏳ Pendiente: hoy cada misión corre como escenario de escaramuza con sus textos y su elenco de época |
+| Audio: música (12 temas), efectos, voces de las 15 misiones y variantes (1501 clips del original) | ✅ Vía buses `Music` / `SFX` |
+| Progreso de campaña: misiones ganadas guardadas y marcadas en la campaña | ✅ `user://progress.cfg` |
+| Guardado de partida en curso, niebla de guerra, tecnologías, héroes, navegación | ⏳ Pendiente |
+| Guiones propios de cada misión (eventos, mapas históricos, diálogos internos) | ⏳ Pendiente: cada misión corre como escenario de escaramuza con su elenco, textos y arranque reales |
 
 ![Campaña](docs/screenshots/campaign.jpg)
+![Historia de la misión](docs/screenshots/story.jpg)
 ![Briefing de misión](docs/screenshots/briefing.jpg)
 ![Batalla](docs/screenshots/battle.jpg)
 ![Códice](docs/screenshots/codex.jpg)
@@ -60,10 +63,12 @@ godot/
     audio.gd                     Audio: buses Music/SFX, música con loop, clips con variantes aleatorias
     settings.gd                  Settings: configuración persistente (user://settings.cfg), F11
     navigator.gd                 Navigator: señal screen_requested + go(pantalla, args)
+    progress.gd                  Progress: misiones de campaña ganadas (user://progress.cfg)
   defs/
     unit_def.gd, building_def.gd, node_def.gd   Definiciones tipadas (parseo único de los JSON)
     scenario.gd                  Scenario + Scenario.Side (escenario jugable tipado)
-    scenarios.gd                 Content: arma los 15 escenarios de campaña y los 3 de modo libre
+    scenarios.gd                 Content: arma los 15 escenarios de campaña (elenco, edificios y unidades
+                                 permitidas según los datos de cada misión) y los 3 de modo libre
   battle/
     battle_grid.gd               Rejilla de solidez + A* (AStarGrid2D)
     economy.gd                   Monederos, pagos, recolección total
@@ -79,7 +84,7 @@ godot/
     unit.gd, building.gd, resource_node.gd   Entidades tipadas (Unit usa enums State/Order; emiten died/attacked/completed/train_finished/depleted)
     world_overlay.gd, minimap.gd, hud.gd     HUD y overlays
   screens/
-    <nombre>/<nombre>.tscn + .gd  Una escena por pantalla: main_menu, campaign, codex, options, credits, battle
+    <nombre>/<nombre>.tscn + .gd  Una escena por pantalla: main_menu, campaign, story, battle, codex, options, credits
   ui/
     theme.tres                   Tema centralizado (variaciones ButtonRed, ButtonWood, ButtonGhost, ButtonGreen…)
     theme_builder.gd/.tscn       Genera theme.tres (npm run theme)
@@ -95,8 +100,8 @@ godot/
 ### Flujo de datos
 
 1. `tools/bajar.mjs` baja el sitio `/jugar/` a `web/` y `tools/verificar.mjs` chequea integridad (tipos, referencias, hashes).
-2. `tools/extract_data.mjs` importa los módulos de datos del original en Node y los vuelca a `godot/generated/data/*.json`.
-3. `tools/prepare_assets.mjs` separa las máscaras de equipo de las láminas, copia texturas/música/fuentes y corta los clips de voz y efectos con ffmpeg.
+2. `tools/extract_data.mjs` importa los módulos de datos del original en Node y los vuelca a `godot/generated/data/*.json` (definiciones, campaña, personajes y narrativa de las 15 misiones: intro, líneas y elenco).
+3. `tools/prepare_assets.mjs` separa las máscaras de equipo de las láminas, copia texturas y música, y corta con ffmpeg los 1501 clips de voz y efectos de los 19 paquetes del original.
 4. `GameData` parsea los JSON una sola vez a `UnitDef` / `BuildingDef` / `NodeDef`; `Scenarios` construye objetos `Scenario` tipados. El resto del código no toca diccionarios con claves cortas.
 
 ### Dónde tocar
@@ -111,12 +116,12 @@ godot/
 
 ```bash
 npm run test:unit    # 25 checks puros, sin assets: rejilla/A*, economía, combate, oleadas (lo que corre CI)
-npm run test:smoke   # 51 checks con assets: contenido (18 escenarios) + integración de batalla
+npm run test:smoke   # 57 checks con assets: contenido (18 escenarios, intros y voces) + integración de batalla
 npm test             # ambos (vía tools/run_tests.sh, con timeout y verificación de log)
 ```
 
 - **Unitarias** (`godot/tests/unit/`): no necesitan `generated/`, así que corren en GitHub Actions sobre un clone limpio (`.github/workflows/ci.yml`).
-- **Smoke** (`godot/tests/smoke_test.gd`): valida los 15 escenarios de campaña y los 3 de modo libre (ids de unidades/edificios/entrenamientos y sprites existentes) y juega batallas: recolección, entrenamiento sin apilamiento, construcción, combate y señal `attacked`, objetivo amurallado inalcanzable (ataque y movimiento), reanudación de ataque-y-avanzar, animación de muerte, limpieza de registros y modales de victoria/derrota.
+- **Smoke** (`godot/tests/smoke_test.gd`): valida los 15 escenarios de campaña y los 3 de modo libre (ids de unidades/edificios/entrenamientos, sprites, líneas de intro con su voz y música), y juega batallas: recolección, entrenamiento sin apilamiento, construcción, combate y señal `attacked`, objetivo amurallado inalcanzable (ataque y movimiento), reanudación de ataque-y-avanzar, animación de muerte, limpieza de registros, modales de victoria/derrota y marcado de misión ganada.
 
 ## Herramientas
 
@@ -141,8 +146,8 @@ Este repositorio es un port no oficial y no está afiliado al autor original. **
 
 ## Próximos pasos
 
-1. Portar los guiones propios de las misiones 2–15 (diálogos, eventos, mapas históricos) sobre el motor de escenarios actual.
-2. Tecnologías, héroes, niebla de guerra, guardado de partida y voces dentro de la batalla.
+1. Portar los guiones propios de las misiones (eventos, mapas históricos, objetivos y diálogos internos) sobre el motor de escenarios actual.
+2. Tecnologías, héroes, niebla de guerra y guardado de partida en curso; voces de tropa y de historia ya están conectadas.
 3. Reducir la dependencia de las entidades con `BattleScreen` (hoy usan consultas de `battle.registry`/`battle.economy`/`battle.grid` a través de la pantalla).
 4. Preset de exportación a escritorio (Linux/Windows/macOS) y prueba de export real.
 
@@ -155,3 +160,5 @@ Correcciones salidas de la auditoría: separación de autoloads, datos tipados (
 Correcciones salidas del code review: firma de la señal `attacked(attacker, target, ranged)`, `setup.mjs` funcionando en un clone limpio, unidades entrenadas sin superponerse, lista de moribundos sin errores al liberar cadáveres, fin de órdenes de movimiento inalcanzables sin atravesar muros ni quedar trabadas, reanudación de ataque-y-avanzar tras un combate automático, torres que sueltan blancos fuera de rango, carga de recursos sin cambiar de tipo, `is_modal_open()` correcto (briefing/pausa/resultado), separación de unidades con solidez, oleadas dentro del mapa, arrastre de selección que no queda colgado, generación determinista, y CI con timeout y verificación de log.
 
 Siguiente iteración: se extrajeron `SelectionController` (selección por clic/caja, arrastre y órdenes) y `PlacementController` (fantasma, validación y colocación) — `screens/battle/battle.gd` quedó en ~510 líneas — y se completó la migración a señales de `Building.completed`, `Building.train_finished` y `ResourceNode.depleted`.
+
+Última iteración: narrativa completa de las 15 misiones extraída del original (intro, líneas, elenco, música), pantalla nativa de historia con retratos, texto y las voces originales de cada línea, elenco y edificios entrenables por misión tomados de los datos originales, los 19 paquetes de voz convertidos (1501 clips) y progreso de campaña persistente con marca de misión completada.

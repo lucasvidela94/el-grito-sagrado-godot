@@ -25,6 +25,33 @@ const mission01 = (await load('missions/m01.js')).default;
 
 const write = (name, value) => fs.writeFileSync(path.join(OUT, name), JSON.stringify(value));
 
+const narrative = {};
+for (const meta of campaign.CAMP) {
+	const mission = (await load(`missions/${meta.id}.js`)).default;
+	const players = (mission.players || []).map(p => ({
+		name: p.name || '',
+		res: p.res || null,
+		popMax: p.popMax ?? null,
+		allow: p.allow || [],
+		extra: plain(p.extra || {}),
+		extraT: plain(p.extraT || {}),
+		swap: plain(p.swap || {}),
+	}));
+	const beams = (list) => (list || []).map(b => ({ t: b.t, img: b.img || '', cara: b.cara || '', mapa: !!b.mapa }));
+	narrative[meta.id] = {
+		id: meta.id,
+		music: mission.music || '',
+		players,
+		intro: beams(mission.intro),
+		outro: beams(mission.outro),
+		lines: plain(mission.lines || {}),
+		principal: plain(mission.principales || {}),
+		win_text: mission.gana || '',
+	};
+}
+write('missions_narrative.json', narrative);
+
+
 write('game_data.json', {
 	resources: plain(data.RES),
 	nodes: plain(data.NODES),

@@ -353,6 +353,8 @@ func _finish(win: bool) -> void:
 	running = false
 	placement.cancel()
 	selection.clear()
+	if win and scenario.is_campaign():
+		Progress.mark_won(scenario.id)
 	Audio.play_music("triunfo" if win else "derrota")
 	Audio.sfx("victoria" if win else "derrumbe", 0.8)
 	var text := scenario.victory_text if win else scenario.defeat_text

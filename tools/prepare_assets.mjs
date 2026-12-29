@@ -11,7 +11,6 @@ const ASSETS = path.join(STAGING, 'assets');
 const CLIPS = path.join(STAGING, 'audio_clips');
 const DATA = path.join(STAGING, 'data');
 
-const VOICE_PACKS = ['efectos', 'unidades', 'm01', 'menu'];
 const MUSIC = ['menu', 'mar', 'calma', 'batalla', 'andina', 'criolla', 'galesa', 'tango', 'triunfo', 'derrota', 'tension', 'fogon'];
 
 const cp = (from, to) => { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(from, to); };
@@ -48,6 +47,7 @@ fs.copyFileSync(path.join(ROOT, 'web', 'apple-touch-icon.png'), path.join(ROOT, 
 for (const t of MUSIC) cp(path.join(SRC, 'audio/musica', t + '.mp3'), path.join(ASSETS, 'audio/music', t + '.mp3'));
 
 const voice = JSON.parse(fs.readFileSync(path.join(SRC, 'data', 'voz.json'), 'utf8'));
+const VOICE_PACKS = Object.keys(voice);
 const clips = {};
 for (const pack of VOICE_PACKS) {
 	const sourceBytes = fs.readFileSync(path.join(SRC, 'audio', pack + '.mp3'));

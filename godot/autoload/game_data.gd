@@ -19,6 +19,7 @@ var portraits: Dictionary = {}
 var fichas: Dictionary = {}
 var clips: Dictionary = {}
 var mission01: Dictionary = {}
+var missions_narrative: Dictionary = {}
 
 var _warned: Dictionary = {}
 
@@ -45,6 +46,7 @@ func _ready() -> void:
 	fichas = _read_json("fichas.json")
 	clips = _read_json("clips.json")
 	mission01 = _read_json("mission_m01.json")
+	missions_narrative = _read_json("missions_narrative.json")
 	_validate()
 
 func _read_json(file_name: String) -> Dictionary:

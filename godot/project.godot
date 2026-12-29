@@ -16,6 +16,7 @@ GameData="*res://autoload/game_data.gd"
 Audio="*res://autoload/audio.gd"
 Settings="*res://autoload/settings.gd"
 Navigator="*res://autoload/navigator.gd"
+Progress="*res://autoload/progress.gd"
 
 [display]
 

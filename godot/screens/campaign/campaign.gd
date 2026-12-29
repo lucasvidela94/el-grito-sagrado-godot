@@ -143,7 +143,10 @@ func _make_card(index: int) -> Button:
 	texts.add_theme_constant_override("separation", 0)
 	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(texts)
-	var title := Style.label(str(mission.get("title", "")), 21, Style.CREAM, "bold")
+	var title_text := str(mission.get("title", ""))
+	if Progress.is_won(str(mission.get("id", ""))):
+		title_text = "✔ " + title_text
+	var title := Style.label(title_text, 21, Style.CREAM, "bold")
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.clip_text = true
 	texts.add_child(title)
@@ -223,18 +226,28 @@ func _show_detail() -> void:
 	var objective_text := Style.wrapped("Destruí el campamento enemigo y protegé el tuyo.", 20, Style.CREAM, "regular")
 	objective_box.add_child(objective_text)
 	_detail_box.add_child(objective_box)
+	if Progress.is_won(id):
+		_detail_box.add_child(Style.label("✔ Misión completada", 20, Style.GOOD, "bold"))
 	_detail_box.add_child(Style.label("Escenario nativo con los textos y las fechas de la misión original.", 15, Color(Style.MUTED, 0.8), "italic"))
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 12)
-	var play_button := Style.button("Jugar", "red", 24)
-	play_button.custom_minimum_size = Vector2(190, 54)
+	var play_button := Style.button("Jugar de nuevo" if Progress.is_won(id) else "Jugar", "red", 24)
+	play_button.custom_minimum_size = Vector2(220, 54)
 	var index := _selected
-	play_button.pressed.connect(func() -> void: Navigator.go("battle", {"scenario": Scenarios.campaign_mission(index)}))
+	play_button.pressed.connect(func() -> void: _play_mission(index))
 	actions.add_child(play_button)
 	var codex_button := Style.button("Ver personajes en el códice", "wood", 18)
 	codex_button.pressed.connect(func() -> void: Navigator.go("codex", {"back": "campaign"}))
 	actions.add_child(codex_button)
 	_detail_box.add_child(actions)
+
+func _play_mission(index: int) -> void:
+	var scenario := Scenarios.campaign_mission(index)
+	if scenario.intro_lines.is_empty():
+		Navigator.go("battle", {"scenario": scenario})
+	else:
+		Audio.stop_music()
+		Navigator.go("story", {"scenario": scenario})
 
 func _make_cast_chip(key: String, display_name: String) -> Control:
 	var chip := PanelContainer.new()
