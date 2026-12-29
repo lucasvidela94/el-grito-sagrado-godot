@@ -3,6 +3,8 @@ extends Node2D
 
 signal died(building: Building)
 signal attacked(attacker: Building, target: Node2D, ranged: bool)
+signal completed(building: Building)
+signal train_finished(building: Building, unit_type: String)
 
 var battle: BattleScreen
 var type_key := ""
@@ -91,7 +93,7 @@ func add_build(work_seconds: float) -> void:
 	if progress >= 1.0:
 		complete = true
 		_refresh_visual()
-		battle.on_building_completed(self)
+		completed.emit(self)
 
 func tick(delta: float) -> void:
 	if not alive:
@@ -123,7 +125,7 @@ func tick(delta: float) -> void:
 		if queue_timer >= unit_def.train_time:
 			queue.pop_front()
 			queue_timer = 0.0
-			battle.spawn_trained(self, unit_type)
+			train_finished.emit(self, unit_type)
 			queue_redraw()
 
 func take_damage(amount: float, _attacker: Node2D = null) -> void:

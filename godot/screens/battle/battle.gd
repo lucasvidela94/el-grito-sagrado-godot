@@ -26,8 +26,15 @@ var nodes: Array[ResourceNode]:
 var dying: Array[Unit]:
 	get:
 		return registry.dying
-var selected_units: Array[Unit] = []
-var selected_building: Building = null
+var selection: SelectionController
+var placement: PlacementController
+
+var selected_units: Array[Unit]:
+	get:
+		return selection.selected_units
+var selected_building: Building:
+	get:
+		return selection.selected_building
 var player_camp: Building = null
 var enemy_camp: Building = null
 var player_base := Vector2.ZERO
@@ -39,17 +46,6 @@ var elapsed := 0.0
 var stats := {"kills": 0, "losses": 0, "built": 0}
 var rng := RandomNumberGenerator.new()
 var _biome := "pampa"
-
-var dragging := false
-var drag_start := Vector2.ZERO
-var drag_now := Vector2.ZERO
-var drag_moved := false
-var drag_layer: Control
-
-var placing := ""
-var ghost: Sprite2D
-var ghost_cell := Vector2i.ZERO
-var ghost_valid := false
 
 func build(args: Dictionary) -> void:
 	var scenario_arg: Variant = args.get("scenario")
@@ -78,19 +74,9 @@ func build(args: Dictionary) -> void:
 	camera.zoom = Vector2(0.62, 0.62)
 	world.add_child(camera)
 	camera.make_current()
-	ghost = Sprite2D.new()
-	ghost.z_index = 60
-	ghost.visible = false
-	world.add_child(ghost)
 	grid = BattleGrid.new(map_size)
-	var drag_canvas := CanvasLayer.new()
-	drag_canvas.layer = 5
-	add_child(drag_canvas)
-	drag_layer = Control.new()
-	drag_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
-	drag_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	drag_canvas.add_child(drag_layer)
-	drag_layer.draw.connect(_draw_drag_box)
+	selection = SelectionController.new(self, self)
+	placement = PlacementController.new(self, world)
 	hud = Hud.new()
 	add_child(hud)
 	hud.setup(self, scenario)
@@ -124,7 +110,7 @@ func _dev_demo() -> void:
 		if node != null:
 			(workers[i] as Unit).order_gather(node)
 	if not workers.is_empty():
-		_select_units(workers)
+		selection.select_units(workers)
 	for candidate in military:
 		(candidate as Unit).order_move(enemy_base + Vector2(0.0, 2.5), true)
 
@@ -168,6 +154,8 @@ func create_building(team_id: int, type_key: String, top_left: Vector2i, built: 
 	registry.add_building(building)
 	building.died.connect(on_building_died)
 	building.attacked.connect(_on_attack_event)
+	building.completed.connect(on_building_completed)
+	building.train_finished.connect(_on_train_finished)
 	return building
 
 func spawn_unit(team_id: int, type_key: String, point: Vector2) -> Unit:
@@ -182,14 +170,18 @@ func spawn_unit(team_id: int, type_key: String, point: Vector2) -> Unit:
 func _on_attack_event(attacker: Node2D, target: Node2D, ranged: bool) -> void:
 	on_attack(attacker, target, ranged)
 
+func _on_train_finished(building: Building, unit_type: String) -> void:
+	spawn_trained(building, unit_type)
+
 func spawn_node(type_key: String, point: Vector2) -> ResourceNode:
 	if not GameData.nodes.has(type_key):
 		return null
 	var node := ResourceNode.new()
-	node.setup(self, type_key, point)
+	node.setup(type_key, point)
 	entities.add_child(node)
 	grid.block(node.cell, node)
 	registry.add_node(node)
+	node.depleted.connect(release_node)
 	return node
 
 func edge_distance(attacker: Node2D, target: Node2D) -> float:
@@ -232,6 +224,7 @@ func nearest_node(kind: String, from: Vector2, max_dist: float) -> ResourceNode:
 func release_node(node: ResourceNode) -> void:
 	registry.remove_node(node)
 	grid.unblock(node.cell, node)
+	node.queue_free()
 
 func add_resource(team_id: int, kind: String, amount: float) -> void:
 	economy.add(team_id, kind, amount)
@@ -267,7 +260,7 @@ func on_attack(attacker: Node2D, _target: Node2D, ranged: bool) -> void:
 		Audio.sfx("sable" if rng.randf() < 0.5 else "golpe", 0.4, rng.randf_range(0.9, 1.12))
 
 func on_unit_died(unit: Unit) -> void:
-	selected_units.erase(unit)
+	selection.forget_unit(unit)
 	registry.remove_unit(unit)
 	if unit.team == 1:
 		stats.losses = int(stats.losses) + 1
@@ -278,8 +271,7 @@ func on_unit_died(unit: Unit) -> void:
 func on_building_died(building: Building) -> void:
 	_unblock_footprint(building)
 	registry.remove_building(building)
-	if selected_building == building:
-		selected_building = null
+	selection.forget_building(building)
 	Audio.sfx("derrumbe", 0.6)
 	if building == enemy_camp:
 		_finish(true)
@@ -333,59 +325,7 @@ func queue_unit(building: Building, unit_type: String) -> void:
 	hud.refresh(0.0)
 
 func start_placement(type_key: String) -> void:
-	if not running or paused or finished:
-		return
-	var def: BuildingDef = GameData.building(type_key)
-	if not can_afford(1, def.cost):
-		Audio.sfx("error", 0.5)
-		hud.show_banner("No hay recursos suficientes", 1.6)
-		return
-	placing = type_key
-	var frame: Dictionary = SheetAnim.still_frame(def.sprite_key)
-	ghost.texture = frame.get("texture")
-	ghost.offset = frame.get("offset", Vector2.ZERO)
-	ghost.visible = true
-	ghost_cell = Vector2i(int(player_base.x), int(player_base.y))
-	ghost_valid = false
-	_update_ghost()
-
-func _cancel_placement() -> void:
-	placing = ""
-	ghost.visible = false
-
-func _update_ghost() -> void:
-	if placing == "":
-		return
-	var def: BuildingDef = GameData.building(placing)
-	var footprint := def.size
-	var world_u := _mouse_world()
-	var center := Vector2i(floori(world_u.x), floori(world_u.y))
-	ghost_cell = center - Vector2i(footprint / 2, footprint / 2)
-	ghost_valid = can_place(ghost_cell, footprint)
-	ghost.position = Iso.project(ghost_cell.x + footprint * 0.5, ghost_cell.y + footprint * 0.5)
-	ghost.modulate = Color(0.62, 1.0, 0.62, 0.82) if ghost_valid else Color(1.0, 0.42, 0.38, 0.78)
-
-func _try_place(keep: bool) -> void:
-	if placing == "":
-		return
-	_update_ghost()
-	if not ghost_valid:
-		Audio.sfx("error", 0.5)
-		return
-	var type_key := placing
-	var def: BuildingDef = GameData.building(type_key)
-	if not can_afford(1, def.cost):
-		Audio.sfx("error", 0.5)
-		_cancel_placement()
-		return
-	pay(1, def.cost)
-	var site := create_building(1, type_key, ghost_cell, false)
-	Audio.sfx("martillo", 0.7)
-	for unit in selected_units:
-		if unit.is_worker:
-			unit.order_build(site)
-	if not keep:
-		_cancel_placement()
+	placement.start(type_key)
 
 func _spawn_wave() -> void:
 	if finished or enemy_camp == null or not waves.active():
@@ -411,8 +351,8 @@ func _finish(win: bool) -> void:
 		return
 	finished = true
 	running = false
-	_cancel_placement()
-	_clear_selection()
+	placement.cancel()
+	selection.clear()
 	Audio.play_music("triunfo" if win else "derrota")
 	Audio.sfx("victoria" if win else "derrumbe", 0.8)
 	var text := scenario.victory_text if win else scenario.defeat_text
@@ -450,8 +390,8 @@ func _resume() -> void:
 func _on_escape() -> void:
 	if finished:
 		return
-	if placing != "":
-		_cancel_placement()
+	if placement.active():
+		placement.cancel()
 	elif paused:
 		_resume()
 	elif not hud.is_modal_open():
@@ -462,10 +402,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key and key.pressed and not key.echo and key.keycode == KEY_ESCAPE:
 		_on_escape()
 
-func _mouse_world() -> Vector2:
+func mouse_world() -> Vector2:
 	return Iso.unproject(world.get_local_mouse_position())
 
-func _screen_to_world(screen_pos: Vector2) -> Vector2:
+func screen_to_world(screen_pos: Vector2) -> Vector2:
 	var local := world.get_global_transform_with_canvas().affine_inverse() * screen_pos
 	return Iso.unproject(local)
 
@@ -482,43 +422,25 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if button.button_index == MOUSE_BUTTON_LEFT:
 			if button.pressed:
-				if placing != "":
-					_try_place(button.shift_pressed)
-					return
-				dragging = true
-				drag_start = button.position
-				drag_now = button.position
-				drag_moved = false
-			elif dragging:
-				dragging = false
-				if drag_moved and drag_start.distance_to(drag_now) > 12.0:
-					_box_select(Rect2(drag_start, drag_now - drag_start).abs(), button.shift_pressed)
-				elif not drag_moved:
-					_click_select(button.position, button.shift_pressed)
-				drag_layer.queue_redraw()
+				if placement.active():
+					placement.try_place(button.shift_pressed)
+				else:
+					selection.begin_drag(button.position)
+			else:
+				selection.end_drag(button.shift_pressed)
 			return
 		if button.button_index == MOUSE_BUTTON_RIGHT and button.pressed:
-			if placing != "":
-				_cancel_placement()
+			if placement.active():
+				placement.cancel()
 			else:
-				_issue_order(_mouse_world())
+				selection.issue_order(mouse_world())
 			return
 	elif event is InputEventMouseMotion:
 		var motion := event as InputEventMouseMotion
-		if dragging:
-			drag_now = motion.position
-			if drag_start.distance_to(drag_now) > 10.0:
-				drag_moved = true
-			drag_layer.queue_redraw()
-		elif placing != "":
-			_update_ghost()
-
-func _draw_drag_box() -> void:
-	if not dragging or not drag_moved:
-		return
-	var rect := Rect2(drag_start, drag_now - drag_start).abs()
-	drag_layer.draw_rect(rect, Color(0.72, 0.95, 0.62, 0.14), true)
-	drag_layer.draw_rect(rect, Color(0.82, 1.0, 0.72, 0.85), false, 1.6)
+		if selection.dragging:
+			selection.update_drag(motion.position)
+		elif placement.active():
+			placement.update_ghost()
 
 func _zoom_camera(factor: float) -> void:
 	camera.zoom_by(factor)
@@ -531,141 +453,6 @@ func _update_camera(delta: float) -> void:
 
 func pick_entity(point: Vector2) -> Node2D:
 	return registry.pick_entity(point)
-
-func _clear_selection() -> void:
-	for candidate in selected_units:
-		if is_instance_valid(candidate):
-			(candidate as Unit).set_selected(false)
-	selected_units.clear()
-	if selected_building != null and is_instance_valid(selected_building):
-		selected_building.set_selected(false)
-	selected_building = null
-	hud.refresh(0.0)
-
-func _select_units(list: Array, add: bool = false) -> void:
-	if not add:
-		_clear_selection()
-	else:
-		if selected_building != null and is_instance_valid(selected_building):
-			selected_building.set_selected(false)
-			selected_building = null
-	for candidate in list:
-		var unit := candidate as Unit
-		if not selected_units.has(unit):
-			selected_units.append(unit)
-			unit.set_selected(true)
-	hud.refresh(0.0)
-
-func _select_building(building: Building) -> void:
-	_clear_selection()
-	selected_building = building
-	building.set_selected(true)
-	hud.refresh(0.0)
-
-func _click_select(screen_pos: Vector2, add: bool) -> void:
-	var picked := pick_entity(_screen_to_world(screen_pos))
-	if picked is Unit and (picked as Unit).team == 1:
-		var unit := picked as Unit
-		if add and selected_units.has(unit):
-			selected_units.erase(unit)
-			unit.set_selected(false)
-			hud.refresh(0.0)
-		elif add:
-			_select_units([unit], true)
-		else:
-			_select_units([unit])
-		Audio.sfx("elegir", 0.45)
-	elif picked is Building and (picked as Building).team == 1:
-		_select_building(picked as Building)
-		Audio.sfx("elegir", 0.45)
-	else:
-		_clear_selection()
-
-func _box_select(rect: Rect2, add: bool) -> void:
-	var found: Array = []
-	for candidate in units:
-		if not is_instance_valid(candidate):
-			continue
-		var unit := candidate as Unit
-		if not unit.alive or unit.team != 1:
-			continue
-		var screen := unit.get_global_transform_with_canvas().origin
-		if rect.has_point(screen):
-			found.append(unit)
-	if not found.is_empty():
-		_select_units(found, add)
-		Audio.sfx("elegir", 0.45)
-	elif not add:
-		_clear_selection()
-
-func _move_point(base: Vector2) -> Vector2:
-	var cell := Vector2i(floori(base.x), floori(base.y))
-	if is_solid(cell):
-		var open := grid.nearest_open(cell)
-		if open.x >= 0:
-			return Vector2(open.x + 0.5, open.y + 0.5)
-	return Vector2(clampf(base.x, 0.6, float(map_size) - 0.6), clampf(base.y, 0.6, float(map_size) - 0.6))
-
-func _move_group(list: Array, base: Vector2) -> void:
-	var count := list.size()
-	var columns := int(ceil(sqrt(float(count))))
-	var rows := int(ceil(float(count) / float(columns)))
-	var anchor := _move_point(base)
-	var spacing := 0.95
-	for i in count:
-		var unit := list[i] as Unit
-		var col := i % columns
-		var row_i := i / columns
-		var point := Vector2(anchor.x + (col - (columns - 1) * 0.5) * spacing, anchor.y + (row_i - (rows - 1) * 0.5) * spacing)
-		if is_solid(Vector2i(floori(point.x), floori(point.y))):
-			point = anchor
-		point.x = clampf(point.x, 0.6, float(map_size) - 0.6)
-		point.y = clampf(point.y, 0.6, float(map_size) - 0.6)
-		unit.order_move(point)
-
-func _issue_order(point: Vector2) -> void:
-	if selected_units.is_empty():
-		return
-	var picked := pick_entity(point)
-	var workers: Array = []
-	var others: Array = []
-	for candidate in selected_units:
-		var unit := candidate as Unit
-		if unit.is_worker:
-			workers.append(unit)
-		else:
-			others.append(unit)
-	if picked is Unit and (picked as Unit).team != 1:
-		for candidate in selected_units:
-			(candidate as Unit).order_attack(picked)
-		overlay.add_marker(Iso.project(picked.spot.x, picked.spot.y), Style.BAD)
-		Audio.sfx("ataque", 0.55)
-		return
-	if picked is Building and (picked as Building).team != 1:
-		for candidate in selected_units:
-			(candidate as Unit).order_attack(picked)
-		overlay.add_marker(Iso.project(picked.pos_u().x, picked.pos_u().y), Style.BAD)
-		Audio.sfx("ataque", 0.55)
-		return
-	if picked is Building and (picked as Building).team == 1 and not (picked as Building).complete and not workers.is_empty():
-		for candidate in workers:
-			(candidate as Unit).order_build(picked)
-		if not others.is_empty():
-			_move_group(others, picked.pos_u() + Vector2(0.0, float((picked as Building).size) * 0.5 + 1.5))
-		overlay.add_marker(Iso.project(picked.pos_u().x, picked.pos_u().y), Style.GOLD)
-		Audio.sfx("orden", 0.5)
-		return
-	if picked is ResourceNode and not workers.is_empty():
-		for candidate in workers:
-			(candidate as Unit).order_gather(picked)
-		if not others.is_empty():
-			_move_group(others, (picked as ResourceNode).spot + Vector2(1.4, 0.8))
-		overlay.add_marker(Iso.project((picked as ResourceNode).spot.x, (picked as ResourceNode).spot.y), Style.RING)
-		Audio.sfx("orden", 0.5)
-		return
-	_move_group(selected_units, point)
-	overlay.add_marker(Iso.project(point.x, point.y), Style.RING)
-	Audio.sfx("orden", 0.5)
 
 func _separate_units(delta: float) -> void:
 	var count := units.size()
@@ -708,21 +495,16 @@ func _process(delta: float) -> void:
 	if running and not paused and not finished:
 		elapsed += delta
 		_update_camera(delta)
-		if dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-			dragging = false
-			if drag_moved and drag_start.distance_to(drag_now) > 12.0:
-				_box_select(Rect2(drag_start, drag_now - drag_start).abs(), Input.is_key_pressed(KEY_SHIFT))
-			elif not drag_moved:
-				_click_select(drag_now, Input.is_key_pressed(KEY_SHIFT))
-			drag_layer.queue_redraw()
+		if selection.dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			selection.end_drag(Input.is_key_pressed(KEY_SHIFT))
 		registry.tick_units(delta)
 		registry.tick_dying(delta)
 		_separate_units(delta)
 		registry.tick_buildings(delta)
 		if waves.advance(delta):
 			_spawn_wave()
-		if placing != "":
-			_update_ghost()
+		if placement.active():
+			placement.update_ghost()
 	if hud != null:
 		hud.refresh(delta)
 		if hud.minimap != null:

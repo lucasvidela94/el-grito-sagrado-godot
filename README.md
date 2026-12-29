@@ -72,9 +72,11 @@ godot/
     battle_camera.gd             Cámara: paneo, zoom, límites
     entity_registry.gd           Registro de unidades/edificios/recursos, consultas y lista de moribundos
     map_generator.gd             Poblado determinista del mapa (bases, recursos, unidades iniciales)
+    selection_controller.gd      Selección (clic, caja, edificio), arrastre y órdenes contextuales
+    placement_controller.gd      Fantasma de construcción, validación de huella y colocación
     terrain.gd                   Terreno proyectado (texturas de suelo del original)
     sheet_anim.gd                Animación por láminas + tinte de equipo por shader
-    unit.gd, building.gd, resource_node.gd   Entidades tipadas (Unit usa enums State/Order y emite died/attacked)
+    unit.gd, building.gd, resource_node.gd   Entidades tipadas (Unit usa enums State/Order; emiten died/attacked/completed/train_finished/depleted)
     world_overlay.gd, minimap.gd, hud.gd     HUD y overlays
   screens/
     <nombre>/<nombre>.tscn + .gd  Una escena por pantalla: main_menu, campaign, codex, options, credits, battle
@@ -109,7 +111,7 @@ godot/
 
 ```bash
 npm run test:unit    # 25 checks puros, sin assets: rejilla/A*, economía, combate, oleadas (lo que corre CI)
-npm run test:smoke   # 45 checks con assets: contenido (18 escenarios) + integración de batalla
+npm run test:smoke   # 51 checks con assets: contenido (18 escenarios) + integración de batalla
 npm test             # ambos (vía tools/run_tests.sh, con timeout y verificación de log)
 ```
 
@@ -139,9 +141,9 @@ Este repositorio es un port no oficial y no está afiliado al autor original. **
 
 ## Próximos pasos
 
-1. Extraer `SelectionController` y `PlacementController` de `screens/battle/battle.gd` (hoy ~700 líneas) y hacer que las entidades dependan de interfaces más chicas que `BattleScreen`.
-2. Portar los guiones propios de las misiones 2–15 (diálogos, eventos, mapas históricos) sobre el motor de escenarios actual.
-3. Tecnologías, héroes, niebla de guerra, guardado de partida y voces dentro de la batalla.
+1. Portar los guiones propios de las misiones 2–15 (diálogos, eventos, mapas históricos) sobre el motor de escenarios actual.
+2. Tecnologías, héroes, niebla de guerra, guardado de partida y voces dentro de la batalla.
+3. Reducir la dependencia de las entidades con `BattleScreen` (hoy usan consultas de `battle.registry`/`battle.economy`/`battle.grid` a través de la pantalla).
 4. Preset de exportación a escritorio (Linux/Windows/macOS) y prueba de export real.
 
 ## Auditoría
@@ -151,3 +153,5 @@ La arquitectura se validó con tres rondas de revisión por pares de solo lectur
 Correcciones salidas de la auditoría: separación de autoloads, datos tipados (`UnitDef`, `BuildingDef`, `NodeDef`, `Scenario`), servicios extraídos (`BattleGrid`, `Economy`, `Combat`, `WaveDirector`, `BattleCamera`, `EntityRegistry`, `MapGenerator`), tema centralizado, escenas `.tscn` por pantalla, `Unit` con enums `State`/`Order` y señales `died`/`attacked`, y pruebas separadas puras (CI) e integración.
 
 Correcciones salidas del code review: firma de la señal `attacked(attacker, target, ranged)`, `setup.mjs` funcionando en un clone limpio, unidades entrenadas sin superponerse, lista de moribundos sin errores al liberar cadáveres, fin de órdenes de movimiento inalcanzables sin atravesar muros ni quedar trabadas, reanudación de ataque-y-avanzar tras un combate automático, torres que sueltan blancos fuera de rango, carga de recursos sin cambiar de tipo, `is_modal_open()` correcto (briefing/pausa/resultado), separación de unidades con solidez, oleadas dentro del mapa, arrastre de selección que no queda colgado, generación determinista, y CI con timeout y verificación de log.
+
+Siguiente iteración: se extrajeron `SelectionController` (selección por clic/caja, arrastre y órdenes) y `PlacementController` (fantasma, validación y colocación) — `screens/battle/battle.gd` quedó en ~510 líneas — y se completó la migración a señales de `Building.completed`, `Building.train_finished` y `ResourceNode.depleted`.

@@ -35,6 +35,12 @@ func _ready() -> void:
 		print("SMOKE FAILED: ", failures)
 		get_tree().quit(1)
 
+func tiny_node_check(battle: BattleScreen, cell: Vector2i) -> void:
+	var node: ResourceNode = battle.spawn_node("lena", Vector2(cell.x + 0.5, cell.y + 0.5))
+	check(node != null and battle.nodes.has(node), "resource node spawned")
+	node.take(100000.0)
+	check(not battle.nodes.has(node) and not battle.is_solid(cell), "depleted resource node leaves registry and frees its cell")
+
 func _test_content() -> void:
 	print("content: scenarios and definitions")
 	var scenario_errors: Array[String] = []
@@ -103,6 +109,18 @@ func _test_battle() -> void:
 		unit.order_gather(tree)
 	step(battle, 40.0)
 	check(battle.economy.amount(1, "m") >= wood_before + 10.0, "wood gathered and delivered (%.0f -> %.0f)" % [wood_before, battle.economy.amount(1, "m")])
+
+	battle.selection.select_units(workers)
+	check(battle.selected_units.size() == workers.size(), "selection controller selects units")
+	battle.placement.start("rancho")
+	check(battle.placement.active() and battle.placement.ghost.visible, "placement controller shows ghost")
+	battle.placement.cancel()
+	check(not battle.placement.active() and not battle.placement.ghost.visible, "placement controller cancels")
+	battle.selection.clear()
+	check(battle.selected_units.is_empty(), "selection controller clears")
+
+	var spare_cell := Vector2i(int(battle.player_base.x) - 8, int(battle.player_base.y))
+	tiny_node_check(battle, spare_cell)
 
 	var food_before: float = battle.economy.amount(1, "c")
 	var units_before: int = player_unit_count(battle)

@@ -1,7 +1,8 @@
 class_name ResourceNode
 extends Node2D
 
-var battle: BattleScreen
+signal depleted(node: ResourceNode)
+
 var type_key := ""
 var def: NodeDef = NodeDef.new()
 var kind := "m"
@@ -13,8 +14,7 @@ var alive := true
 var spot := Vector2.ZERO
 var anim: SheetAnim
 
-func setup(owner_battle: BattleScreen, type_name: String, point: Vector2) -> void:
-	battle = owner_battle
+func setup(type_name: String, point: Vector2) -> void:
 	type_key = type_name
 	def = GameData.node(type_name)
 	kind = def.kind
@@ -45,5 +45,4 @@ func deplete() -> void:
 	if not alive:
 		return
 	alive = false
-	battle.release_node(self)
-	queue_free()
+	depleted.emit(self)
