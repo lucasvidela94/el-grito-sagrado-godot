@@ -24,10 +24,6 @@ func step(battle: BattleScreen, seconds: float, dt: float = 0.05) -> void:
 		battle._process(dt)
 
 func _ready() -> void:
-	_test_grid()
-	_test_economy()
-	_test_combat()
-	_test_waves()
 	_test_content()
 	_test_battle()
 	_test_walled_target()
@@ -38,74 +34,6 @@ func _ready() -> void:
 	else:
 		print("SMOKE FAILED: ", failures)
 		get_tree().quit(1)
-
-func _test_grid() -> void:
-	print("unit: battle grid")
-	var grid := BattleGrid.new(30)
-	check(grid.in_bounds(Vector2i(5, 5)) and not grid.in_bounds(Vector2i(-1, 0)), "bounds")
-	var owner := RefCounted.new()
-	grid.block(Vector2i(5, 5), owner)
-	check(grid.is_solid(Vector2i(5, 5)), "block marks cell solid")
-	var path := grid.find_path(Vector2(4.5, 5.5), Vector2(6.5, 5.5))
-	check(path.size() >= 3, "path routes around blocked cell")
-	var route_clear := true
-	for point in path:
-		if grid.is_solid(Vector2i(floori(point.x), floori(point.y))):
-			route_clear = false
-	check(route_clear, "path avoids solid cells")
-	check(not grid.can_place(Vector2i(4, 4), 2), "can_place rejects footprint on blocked cell")
-	check(grid.can_place(Vector2i(10, 10), 2), "can_place accepts free footprint")
-	grid.unblock(Vector2i(5, 5), owner)
-	check(not grid.is_solid(Vector2i(5, 5)), "unblock frees cell")
-	var spot := grid.free_spot_near(Rect2(10, 10, 2, 2), Vector2(11, 12.5))
-	check(not grid.is_solid(Vector2i(floori(spot.x), floori(spot.y))), "free_spot_near returns open cell")
-
-func _test_economy() -> void:
-	print("unit: economy")
-	var economy := Economy.new()
-	economy.set_wallet(1, {"c": 100, "m": 50})
-	check(economy.can_afford(1, {"c": 60, "m": 20}), "can_afford true")
-	check(not economy.can_afford(1, {"c": 60, "m": 80}), "can_afford false")
-	economy.pay(1, {"c": 60})
-	check(is_equal_approx(economy.amount(1, "c"), 40.0), "pay subtracts")
-	economy.add(1, "m", 25.5)
-	check(is_equal_approx(economy.amount(1, "m"), 75.5), "add deposits")
-	check(is_equal_approx(economy.total_gathered, 25.5), "total_gathered tracks deposits")
-	economy.add(2, "m", 10.0)
-	check(is_equal_approx(economy.total_gathered, 25.5), "enemy deposits are not counted")
-
-func _test_combat() -> void:
-	print("unit: combat")
-	var attacker := Unit.new()
-	attacker.def = GameData.unit("granadero")
-	var target_unit := Unit.new()
-	target_unit.def = GameData.unit("fusilero")
-	var expected_unit := maxf(1.0, attacker.def.attack * float(attacker.def.bonus.get("tir", 1.0)) - target_unit.def.armor)
-	check(is_equal_approx(Combat.damage(attacker, target_unit), expected_unit), "bonus vs class applied (%.1f)" % expected_unit)
-	var building := Building.new()
-	building.def = GameData.building("rancho")
-	check(is_equal_approx(Combat.damage(attacker, building), maxf(1.0, attacker.def.attack - building.def.armor)), "building armor applied")
-	attacker.free()
-	target_unit.free()
-	building.free()
-
-func _test_waves() -> void:
-	print("unit: wave director")
-	var director := WaveDirector.new()
-	var side := Scenario.Side.new()
-	side.wave_interval = 10.0
-	side.wave_size = 2
-	side.wave_growth = 1
-	side.wave_units = ["leal", "amotinado"]
-	director.configure(side)
-	check(director.active(), "waves active with units")
-	check(not director.advance(5.0), "no wave before interval")
-	check(director.advance(5.5), "wave due after interval")
-	check(director.consume_count() == 2, "first wave size")
-	check(director.consume_count() == 3, "second wave grows")
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	check(side.wave_units.has(director.next_unit(rng)), "wave unit comes from roster")
 
 func _test_content() -> void:
 	print("content: scenarios and definitions")
@@ -217,7 +145,7 @@ func _test_battle() -> void:
 
 	var victim: Unit = battle._spawn_unit(2, "amotinado", military[0].spot + Vector2(1.2, 0.0))
 	victim.take_damage(999.0)
-	check(battle.dying.has(victim) and victim.state == "dead", "dead unit moves to the dying list")
+	check(battle.dying.has(victim) and victim.state == Unit.State.DEAD, "dead unit moves to the dying list")
 	var first_frame: int = victim.anim.frame_index
 	step(battle, 0.35)
 	check(is_instance_valid(victim) and victim.anim.frame_index > first_frame, "death animation advances after removal from registry")

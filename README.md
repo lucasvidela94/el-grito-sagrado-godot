@@ -1,5 +1,7 @@
 # El Grito Sagrado · port nativo en Godot
 
+![ci](https://github.com/lucasvidela94/el-grito-sagrado-godot/actions/workflows/ci.yml/badge.svg)
+
 Port **plenamente nativo** a Godot 4 del juego de estrategia en tiempo real *El Grito Sagrado* (1520–1916), creado por [Ignacio Becerra](https://www.linkedin.com/in/ignacio-becerra-528761252) y publicado gratis en [elgritosagrado.com](https://elgritosagrado.com/).
 
 Nada de WebView ni de navegador en tiempo de ejecución: la interfaz, el mapa, las unidades, la economía, el combate y el audio corren en **Godot 4.7 con GDScript**, usando los mismos datos, textos, sprites, escenarios y sonidos del original.
@@ -68,9 +70,11 @@ godot/
     combat.gd                    Cálculo de daño y bonificaciones por clase
     wave_director.gd             Oleadas enemigas
     battle_camera.gd             Cámara: paneo, zoom, límites
+    entity_registry.gd           Registro de unidades/edificios/recursos, consultas y lista de moribundos
+    map_generator.gd             Poblado determinista del mapa (bases, recursos, unidades iniciales)
     terrain.gd                   Terreno proyectado (texturas de suelo del original)
     sheet_anim.gd                Animación por láminas + tinte de equipo por shader
-    unit.gd, building.gd, resource_node.gd   Entidades tipadas
+    unit.gd, building.gd, resource_node.gd   Entidades tipadas (Unit usa enums State/Order y emite died/attacked)
     world_overlay.gd, minimap.gd, hud.gd     HUD y overlays
   screens/
     <nombre>/<nombre>.tscn + .gd  Una escena por pantalla: main_menu, campaign, codex, options, credits, battle
@@ -80,7 +84,9 @@ godot/
     style.gd                     Paleta, fuentes y helpers de widgets que consumen el tema
     fonts/                       Alegreya, Alegreya Sans y Alegreya SC (OFL) + licencias
   shaders/team_tint.gdshader     Color de equipo con máscara
-  tests/smoke_test.gd/.tscn      Pruebas headless (unitarias + contenido + integración)
+  tests/
+    unit/unit_tests.gd/.tscn     Pruebas puras sin assets (rejilla, economía, combate, oleadas) — corren en CI
+    smoke_test.gd/.tscn          Contenido + integración de batalla (requiere generated/)
   generated/                     Datos, assets y clips (ignorado por git; lo reconstruye tools/)
 ```
 
@@ -102,10 +108,13 @@ godot/
 ## Pruebas
 
 ```bash
-npm test        # godot --headless --path godot res://tests/smoke.tscn
+npm run test:unit    # 25 checks puros, sin assets: rejilla/A*, economía, combate, oleadas (lo que corre CI)
+npm run test:smoke   # 34 checks con assets: contenido (18 escenarios) + integración de batalla
+npm test             # ambos
 ```
 
-Cubre rejilla y A*, economía, combate, oleadas, validez de los 15 escenarios de campaña y los 3 de modo libre (ids de unidades/edificios/entrenamientos y sprites existentes) y una batalla de integración (recolección, entrenamiento, construcción, combate y limpieza de muertos).
+- **Unitarias** (`godot/tests/unit/`): no necesitan `generated/`, así que corren en GitHub Actions sobre un clone limpio (`.github/workflows/ci.yml`).
+- **Smoke** (`godot/tests/smoke_test.gd`): valida los 15 escenarios de campaña y los 3 de modo libre (ids de unidades/edificios/entrenamientos y sprites existentes) y juega una batalla (recolección, entrenamiento, construcción, combate, objetivo amurallado inalcanzable, animación de muerte y limpieza de registros).
 
 ## Herramientas
 
@@ -128,6 +137,13 @@ Este repositorio es un port no oficial y no está afiliado al autor original. **
 - **Motor** — [Godot Engine](https://godotengine.org/), licencia MIT.
 - **Código de este port** — licencia MIT, ver [LICENSE](LICENSE).
 
+## Próximos pasos
+
+1. Extraer `SelectionController` y `PlacementController` de `screens/battle/battle.gd` (hoy ~700 líneas) y hacer que las entidades dependan de interfaces más chicas que `BattleScreen`.
+2. Portar los guiones propios de las misiones 2–15 (diálogos, eventos, mapas históricos) sobre el motor de escenarios actual.
+3. Tecnologías, héroes, niebla de guerra, guardado de partida y voces dentro de la batalla.
+4. Preset de exportación a escritorio (Linux/Windows/macOS) y prueba de export real.
+
 ## Auditoría
 
-La arquitectura se validó con una revisión por pares de solo lectura (parley con Claude Code · Opus 5.6) antes y después de la reestructuración. La primera ronda marcó, entre otros puntos, limpiar entidades muertas de los registros, mover el proyecto a `generated/`, tipar datos y entidades, extraer servicios de `battle.gd` y centralizar el tema; todo eso quedó aplicado en esta versión.
+La arquitectura se validó con dos revisiones por pares de solo lectura (parley con Claude Code · Opus 5.6, conversación `cnv_9b49cfe05ad6d165`) antes y después de la reestructuración. Se aplicaron: separación de autoloads, datos tipados (`UnitDef`, `BuildingDef`, `NodeDef`, `Scenario`), servicios extraídos (`BattleGrid`, `Economy`, `Combat`, `WaveDirector`, `BattleCamera`, `EntityRegistry`, `MapGenerator`), tema centralizado, escenas `.tscn` por pantalla, estados y órdenes de `Unit` con enums y señales `died`/`attacked`, y pruebas separadas puras (CI) e integración.

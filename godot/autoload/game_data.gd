@@ -50,7 +50,7 @@ func _ready() -> void:
 func _read_json(file_name: String) -> Dictionary:
 	var path := DATA_DIR + file_name
 	if not FileAccess.file_exists(path):
-		push_error("Missing generated data file: " + path + " (run tools/setup.mjs)")
+		_warn_once("missing:" + file_name, "Missing generated data file: " + path + " (run tools/setup.mjs)")
 		return {}
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not (parsed is Dictionary):

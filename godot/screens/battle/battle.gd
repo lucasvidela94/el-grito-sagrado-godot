@@ -1,19 +1,6 @@
 class_name BattleScreen
 extends Control
 
-const WOOD_KINDS := {
-	"pampa": ["algarrobo", "ombu", "sauce", "tala", "frutal", "lena"],
-	"patagonia": ["lenga", "pehuen", "calafate", "lena", "cardon"],
-	"andes": ["pehuen", "lenga", "lena", "cardon"],
-	"litoral": ["sauce", "algarrobo", "tala", "frutal", "lena"],
-}
-const FOOD_KINDS := {
-	"pampa": ["frutal", "calafate", "algarrobo"],
-	"patagonia": ["calafate", "frutal"],
-	"andes": ["frutal", "calafate"],
-	"litoral": ["frutal", "calafate"],
-}
-
 var scenario: Scenario = Scenario.new()
 var map_size := 76
 var world: Node2D
@@ -25,10 +12,20 @@ var hud: Hud
 var grid: BattleGrid
 var economy: Economy = Economy.new()
 var waves: WaveDirector = WaveDirector.new()
-var units: Array[Unit] = []
-var dying: Array[Unit] = []
-var buildings: Array[Building] = []
-var nodes: Array[ResourceNode] = []
+var registry: EntityRegistry = EntityRegistry.new()
+
+var units: Array[Unit]:
+	get:
+		return registry.units
+var buildings: Array[Building]:
+	get:
+		return registry.buildings
+var nodes: Array[ResourceNode]:
+	get:
+		return registry.nodes
+var dying: Array[Unit]:
+	get:
+		return registry.dying
 var selected_units: Array[Unit] = []
 var selected_building: Building = null
 var player_camp: Building = null
@@ -98,7 +95,7 @@ func build(args: Dictionary) -> void:
 	add_child(hud)
 	hud.setup(self, scenario)
 	waves.configure(scenario.enemy)
-	_place_initial_content()
+	MapGenerator.new(self, scenario).populate(scenario)
 	camera.configure(float(map_size), Iso.project(player_base.x, player_base.y))
 	if bool(args.get("auto_start", false)):
 		_begin()
@@ -168,15 +165,22 @@ func _create_building(team_id: int, type_key: String, top_left: Vector2i, built:
 	building.setup(self, type_key, team_id, top_left, built)
 	entities.add_child(building)
 	_block_footprint(building)
-	buildings.append(building)
+	registry.add_building(building)
+	building.died.connect(on_building_died)
+	building.attacked.connect(_on_attack_event)
 	return building
 
 func _spawn_unit(team_id: int, type_key: String, point: Vector2) -> Unit:
 	var unit := Unit.new()
 	unit.setup(self, type_key, team_id, point)
 	entities.add_child(unit)
-	units.append(unit)
+	registry.add_unit(unit)
+	unit.died.connect(on_unit_died)
+	unit.attacked.connect(_on_attack_event)
 	return unit
+
+func _on_attack_event(attacker: Node2D, target: Node2D, ranged: bool) -> void:
+	on_attack(attacker, target, ranged)
 
 func _spawn_node(type_key: String, point: Vector2) -> ResourceNode:
 	if not GameData.nodes.has(type_key):
@@ -185,104 +189,8 @@ func _spawn_node(type_key: String, point: Vector2) -> ResourceNode:
 	node.setup(self, type_key, point)
 	entities.add_child(node)
 	grid.block(node.cell, node)
-	nodes.append(node)
+	registry.add_node(node)
 	return node
-
-func _place_initial_content() -> void:
-	var size_f := float(map_size)
-	player_base = Vector2(floorf(size_f * 0.26), floorf(size_f * 0.74))
-	enemy_base = Vector2(floorf(size_f * 0.74), floorf(size_f * 0.26))
-	economy.set_wallet(1, scenario.player.resources)
-	economy.set_wallet(2, scenario.enemy.resources)
-	_spawn_base(1, player_base, scenario.player)
-	_spawn_base(2, enemy_base, scenario.enemy)
-	_scatter_wild()
-	for type_key in scenario.player.units:
-		_spawn_unit(1, type_key, player_base + Vector2(-1.6 + _rng.randf_range(-1.6, 1.6), 4.6 + _rng.randf_range(-0.8, 1.4)))
-	for type_key in scenario.enemy.units:
-		_spawn_unit(2, type_key, enemy_base + Vector2(-1.4 + _rng.randf_range(-1.6, 1.6), 4.4 + _rng.randf_range(-0.8, 1.2)))
-
-func _spawn_base(team_id: int, center: Vector2, side: Scenario.Side) -> void:
-	for i in side.buildings.size():
-		var type_key := side.buildings[i]
-		if not GameData.has_building(type_key):
-			continue
-		var def: BuildingDef = GameData.building(type_key)
-		var footprint := def.size
-		var top_left := Vector2i.ZERO
-		if i == 0:
-			top_left = Vector2i(int(center.x) - footprint / 2, int(center.y) - footprint / 2)
-		else:
-			var offsets: Array[Vector2i] = [Vector2i(4, 2), Vector2i(3, -1), Vector2i(-2, 5), Vector2i(-4, 1), Vector2i(-1, -3), Vector2i(2, 5), Vector2i(-5, 3)]
-			var candidate := top_left
-			var offset := offsets[(i - 1) % offsets.size()]
-			var rings := 0
-			while rings < 4:
-				var spot := center + Vector2(offset.x, offset.y) + Vector2(rings * 2, 0)
-				var tl := Vector2i(int(spot.x) - footprint / 2, int(spot.y) - footprint / 2)
-				var ok := true
-				for dz in footprint:
-					for dx in footprint:
-						if is_solid(tl + Vector2i(dx, dz)):
-							ok = false
-				if ok:
-					candidate = tl
-					break
-				rings += 1
-				if rings >= 4:
-					candidate = Vector2i(-1, -1)
-			if candidate.x < 0:
-				continue
-			top_left = candidate
-		var building := _create_building(team_id, type_key, top_left, true)
-		if i == 0:
-			if team_id == 1:
-				player_camp = building
-			else:
-				enemy_camp = building
-
-func _scatter_wild() -> void:
-	var wood_list: Array = WOOD_KINDS.get(_biome, WOOD_KINDS["pampa"])
-	var food_list: Array = FOOD_KINDS.get(_biome, FOOD_KINDS["pampa"])
-	for base_pos in [player_base, enemy_base]:
-		for i in 7:
-			_place_near(str(wood_list[i % wood_list.size()]), base_pos, 7.0, 13.0)
-		for i in 4:
-			_place_near(str(food_list[i % food_list.size()]), base_pos, 6.0, 12.0)
-		for i in 3:
-			_place_near("piedra", base_pos, 9.0, 15.0)
-		if base_pos == player_base:
-			_place_near("plata", base_pos, 8.0, 14.0)
-	for i in 70:
-		_place_random(str(wood_list[_rng.randi() % wood_list.size()]))
-	for i in 22:
-		_place_random(str(food_list[_rng.randi() % food_list.size()]))
-	for i in 10:
-		_place_random("piedra")
-	for i in 4:
-		_place_random("plata")
-
-func _place_near(type_key: String, center: Vector2, min_radius: float, max_radius: float) -> void:
-	for attempt in 12:
-		var angle := _rng.randf() * TAU
-		var dist := _rng.randf_range(min_radius, max_radius)
-		var point := center + Vector2(cos(angle) * dist, sin(angle) * dist)
-		var cell := Vector2i(floori(point.x), floori(point.y))
-		if grid.in_bounds(cell) and not is_solid(cell):
-			_spawn_node(type_key, Vector2(cell.x + 0.5, cell.y + 0.5))
-			return
-
-func _place_random(type_key: String) -> void:
-	for attempt in 10:
-		var cell := Vector2i(_rng.randi_range(2, map_size - 3), _rng.randi_range(2, map_size - 3))
-		if is_solid(cell):
-			continue
-		if absf(float(cell.x) - player_base.x) + absf(float(cell.y) - player_base.y) < 11.0:
-			continue
-		if absf(float(cell.x) - enemy_base.x) + absf(float(cell.y) - enemy_base.y) < 11.0:
-			continue
-		_spawn_node(type_key, Vector2(cell.x + 0.5, cell.y + 0.5))
-		return
 
 func edge_distance(attacker: Node2D, target: Node2D) -> float:
 	var tap: Vector2 = attacker.pos_u()
@@ -313,66 +221,16 @@ func approach_info(target: Node2D, from: Vector2, mover_radius: float) -> Array:
 	return [from, 0.0]
 
 func find_enemy_near(team_id: int, point: Vector2, radius: float) -> Node2D:
-	var best: Node2D = null
-	var best_d := 1e9
-	for candidate in units:
-		if not is_instance_valid(candidate):
-			continue
-		var unit := candidate as Unit
-		if not unit.alive or unit.team == team_id:
-			continue
-		var d := maxf(0.0, point.distance_to(unit.spot) - unit.radius) - radius * 0.35
-		if d <= radius and d < best_d:
-			best_d = d
-			best = unit
-	if best != null:
-		return best
-	for candidate in buildings:
-		if not is_instance_valid(candidate):
-			continue
-		var building := candidate as Building
-		if not building.alive or building.team == team_id:
-			continue
-		var edge := building.edge_distance(point)
-		if edge <= radius and edge < best_d:
-			best_d = edge
-			best = building
-	return best
+	return registry.find_enemy_near(team_id, point, radius)
 
 func nearest_drop(team_id: int, kind: String, from: Vector2) -> Building:
-	var best: Building = null
-	var best_d := 1e9
-	for candidate in buildings:
-		if not is_instance_valid(candidate):
-			continue
-		var building := candidate as Building
-		if not building.alive or building.team != team_id or not building.complete:
-			continue
-		if not building.drop_kinds.contains(kind):
-			continue
-		var d := building.edge_distance(from)
-		if d < best_d:
-			best_d = d
-			best = building
-	return best
+	return registry.nearest_drop(team_id, kind, from)
 
 func nearest_node(kind: String, from: Vector2, max_dist: float) -> ResourceNode:
-	var best: ResourceNode = null
-	var best_d := max_dist
-	for candidate in nodes:
-		if not is_instance_valid(candidate):
-			continue
-		var node := candidate as ResourceNode
-		if not node.alive or node.kind != kind:
-			continue
-		var d := maxf(0.0, from.distance_to(node.spot) - node.radius)
-		if d < best_d:
-			best_d = d
-			best = node
-	return best
+	return registry.nearest_node(kind, from, max_dist)
 
 func release_node(node: ResourceNode) -> void:
-	nodes.erase(node)
+	registry.remove_node(node)
 	grid.unblock(node.cell, node)
 
 func add_resource(team_id: int, kind: String, amount: float) -> void:
@@ -385,22 +243,10 @@ func pay(team_id: int, cost: Dictionary) -> void:
 	economy.pay(team_id, cost)
 
 func pop_cap(team_id: int) -> int:
-	var total := 0
-	for building in buildings:
-		if is_instance_valid(building) and building.alive and building.team == team_id and building.complete:
-			total += building.def.pop
-	return mini(total, 50)
+	return registry.pop_cap(team_id)
 
 func pop_used(team_id: int) -> int:
-	var total := 0
-	for unit in units:
-		if is_instance_valid(unit) and unit.alive and unit.team == team_id:
-			total += unit.def.pop
-	for building in buildings:
-		if is_instance_valid(building) and building.alive and building.team == team_id:
-			for queued in building.queue:
-				total += GameData.unit(queued).pop
-	return total
+	return registry.pop_used(team_id)
 
 func has_pop_room(team_id: int, unit_type: String) -> bool:
 	return pop_used(team_id) + GameData.unit(unit_type).pop <= pop_cap(team_id)
@@ -425,8 +271,7 @@ func on_attack(attacker: Node2D, _target: Node2D, ranged: bool) -> void:
 
 func on_unit_died(unit: Unit) -> void:
 	selected_units.erase(unit)
-	units.erase(unit)
-	dying.append(unit)
+	registry.remove_unit(unit)
 	if unit.team == 1:
 		stats.losses = int(stats.losses) + 1
 	else:
@@ -437,7 +282,7 @@ func on_unit_died(unit: Unit) -> void:
 
 func on_building_died(building: Building) -> void:
 	_unblock_footprint(building)
-	buildings.erase(building)
+	registry.remove_building(building)
 	if selected_building == building:
 		selected_building = null
 	Audio.sfx("derrumbe", 0.6)
@@ -540,11 +385,7 @@ func refresh_ghost_visual() -> void:
 func _spawn_wave() -> void:
 	if finished or enemy_camp == null or not waves.active():
 		return
-	var alive_enemies := 0
-	for unit in units:
-		if is_instance_valid(unit) and unit.alive and unit.team == 2:
-			alive_enemies += 1
-	if alive_enemies > 40:
+	if registry.alive_count(2) > 40:
 		return
 	var count := waves.consume_count()
 	var target_point: Vector2 = player_camp.pos_u() if player_camp != null else player_base
@@ -680,33 +521,7 @@ func _update_camera(delta: float) -> void:
 	camera.pan_from_keys(delta)
 
 func pick_entity(point: Vector2) -> Node2D:
-	var best: Node2D = null
-	var best_d := 1e9
-	for candidate in units:
-		if not is_instance_valid(candidate):
-			continue
-		var unit := candidate as Unit
-		if not unit.alive:
-			continue
-		var d := point.distance_to(unit.spot)
-		if d <= unit.radius + 0.5 and d < best_d:
-			best_d = d
-			best = unit
-	if best != null:
-		return best
-	for candidate in buildings:
-		if not is_instance_valid(candidate):
-			continue
-		var building := candidate as Building
-		if building.alive and building.footprint_rect().grow(0.2).has_point(point):
-			return building
-	for candidate in nodes:
-		if not is_instance_valid(candidate):
-			continue
-		var node := candidate as ResourceNode
-		if node.alive and point.distance_to(node.spot) <= node.radius + 0.35:
-			return node
-	return null
+	return registry.pick_entity(point)
 
 func _clear_selection() -> void:
 	for candidate in selected_units:
@@ -873,18 +688,10 @@ func _process(delta: float) -> void:
 	if running and not paused and not finished:
 		elapsed += delta
 		_update_camera(delta)
-		for candidate in units.duplicate():
-			if is_instance_valid(candidate):
-				(candidate as Unit).tick(delta)
-		for candidate in dying.duplicate():
-			if is_instance_valid(candidate):
-				(candidate as Unit).tick(delta)
-			else:
-				dying.erase(candidate)
+		registry.tick_units(delta)
+		registry.tick_dying(delta)
 		_separate_units(delta)
-		for candidate in buildings.duplicate():
-			if is_instance_valid(candidate):
-				(candidate as Building).tick(delta)
+		registry.tick_buildings(delta)
 		if waves.advance(delta):
 			_spawn_wave()
 		if placing != "":

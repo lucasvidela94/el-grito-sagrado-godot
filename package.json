@@ -11,7 +11,9 @@
     "assets": "node tools/prepare_assets.mjs",
     "setup": "node tools/setup.mjs",
     "theme": "godot --headless --path godot res://ui/theme_builder.tscn",
-    "test": "godot --headless --path godot res://tests/smoke.tscn"
+    "test": "npm run test:unit && npm run test:smoke",
+    "test:unit": "godot --headless --path godot res://tests/unit/unit_tests.tscn",
+    "test:smoke": "godot --headless --path godot res://tests/smoke.tscn"
   },
   "engines": {
     "node": ">=20"

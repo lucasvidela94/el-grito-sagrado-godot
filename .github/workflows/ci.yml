@@ -1,0 +1,27 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.7.2
+        run: |
+          mkdir -p "$HOME/godot" "$HOME/.local/bin"
+          curl -sSL -o /tmp/godot.zip https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip
+          unzip -q /tmp/godot.zip -d "$HOME/godot"
+          ln -s "$HOME/godot/Godot_v4.7.2-stable_linux.x86_64" "$HOME/.local/bin/godot"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Import project resources
+        run: godot --headless --path godot --import || true
+      - name: Run pure unit tests
+        run: godot --headless --path godot res://tests/unit/unit_tests.tscn
+
+      # The asset-backed suite (res://tests/smoke.tscn) needs the original game mirror:
+      #   node tools/setup.mjs && godot --headless --path godot res://tests/smoke.tscn
+      # It is not run in public CI because the original assets are not redistributed.

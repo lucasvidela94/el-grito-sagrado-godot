@@ -1,6 +1,21 @@
 class_name Unit
 extends Node2D
 
+signal died(unit: Unit)
+signal attacked(target: Node2D, ranged: bool)
+
+enum State { IDLE, MOVE, ATTACK, GATHER, RETURN, BUILD, DEAD }
+enum Order { NONE, MOVE, ATTACK_MOVE, ATTACK, GATHER, BUILD }
+
+const GATHER_RATE := 0.8
+const BASE_CARRY_CAPACITY := 10.0
+const MELEE_REACH := 0.3
+const RANGED_THRESHOLD := 1.0
+const ARRIVE_DISTANCE := 0.12
+const THINK_INTERVAL := 0.3
+const REPATH_INTERVAL := 0.45
+const GOAL_MOVE_THRESHOLD := 0.45
+
 var battle: BattleScreen
 var type_key := ""
 var def: UnitDef = UnitDef.new()
@@ -17,27 +32,29 @@ var sight := 7.0
 var is_worker := false
 var carry_kind := ""
 var carry_amount := 0.0
-var carry_capacity := 10.0
+var carry_capacity := BASE_CARRY_CAPACITY
 var gather_kind := "m"
-var state := "idle"
-var order: Dictionary = {}
+var state: State = State.IDLE
+var order: Order = Order.NONE
+var order_auto := false
+var order_point := Vector2.ZERO
 var target: Node2D = null
 var spot := Vector2.ZERO
 var path: Array[Vector2] = []
 var path_index := 0
+var path_goal := Vector2(1e9, 1e9)
 var heading := 0.0
 var attack_timer := 0.0
 var attack_anim_left := 0.0
 var think_timer := 0.0
 var repath_timer := 0.0
-var path_goal := Vector2(1e9, 1e9)
 var work_clock := 0.0
 var selected := false
 var alive := true
 var anim: SheetAnim
 var _sprite: Sprite2D
 
-func setup(owner_battle: Node, type_name: String, team_id: int, point: Vector2) -> void:
+func setup(owner_battle: BattleScreen, type_name: String, team_id: int, point: Vector2) -> void:
 	battle = owner_battle
 	type_key = type_name
 	team = team_id
@@ -70,7 +87,7 @@ func is_military() -> bool:
 	return def.military
 
 func tick(delta: float) -> void:
-	if state == "dead":
+	if state == State.DEAD:
 		anim.advance(delta, heading)
 		return
 	if not alive:
@@ -79,24 +96,21 @@ func tick(delta: float) -> void:
 	think_timer -= delta
 	repath_timer -= delta
 	attack_anim_left = maxf(0.0, attack_anim_left - delta)
-	if is_military() and think_timer <= 0.0 and (state == "idle" or (state == "move" and str(order.get("type", "")) == "attack_move")):
-		think_timer = 0.3
+	if is_military() and think_timer <= 0.0 and (state == State.IDLE or (state == State.MOVE and order == Order.ATTACK_MOVE)):
+		think_timer = THINK_INTERVAL
 		var enemy: Node2D = battle.find_enemy_near(team, spot, sight)
 		if enemy != null:
-			order = {"type": "attack", "target": enemy, "auto": true}
-			target = enemy
-			state = "attack"
-			path.clear()
+			_begin_attack(enemy, true)
 	match state:
-		"move":
+		State.MOVE:
 			_tick_move(delta)
-		"attack":
+		State.ATTACK:
 			_tick_attack(delta)
-		"gather":
+		State.GATHER:
 			_tick_gather(delta)
-		"return":
+		State.RETURN:
 			_tick_return(delta)
-		"build":
+		State.BUILD:
 			_tick_build(delta)
 		_:
 			pass
@@ -104,14 +118,14 @@ func tick(delta: float) -> void:
 
 func _animate(delta: float) -> void:
 	var want := "idle"
-	if state == "move" or state == "return":
+	if state == State.MOVE or state == State.RETURN:
 		want = "walk"
-	elif state == "attack":
+	elif state == State.ATTACK:
 		if attack_anim_left > 0.0 and anim.has_anim("attack"):
 			want = "attack"
 		elif atk <= 0.0 and anim.has_anim("walk"):
 			want = "walk"
-	elif state == "gather" or state == "build":
+	elif state == State.GATHER or state == State.BUILD:
 		if anim.has_anim("work"):
 			want = "work"
 		elif anim.has_anim("attack"):
@@ -147,7 +161,7 @@ func _set_path(point: Vector2) -> void:
 	if path.size() > 1 and Vector2i(floori(spot.x), floori(spot.y)) == Vector2i(floori(path[0].x), floori(path[0].y)):
 		path_index = 1
 	path_goal = point
-	repath_timer = 0.45
+	repath_timer = REPATH_INTERVAL
 
 func _next_cell_is_open(target_point: Vector2) -> bool:
 	var direction := target_point - spot
@@ -161,7 +175,7 @@ func _approach(point: Vector2, stop_dist: float, delta: float) -> bool:
 	if spot.distance_to(point) <= stop_dist:
 		return true
 	var route_done := path.is_empty() or path_index >= path.size()
-	var goal_moved := path_goal.distance_to(point) > 0.45
+	var goal_moved := path_goal.distance_to(point) > GOAL_MOVE_THRESHOLD
 	if repath_timer <= 0.0 and (route_done or goal_moved):
 		_set_path(point)
 	var arrived := _step(delta)
@@ -176,34 +190,45 @@ func _approach(point: Vector2, stop_dist: float, delta: float) -> bool:
 		position = Iso.project(spot.x, spot.y)
 	return spot.distance_to(point) <= stop_dist + 0.06
 
+func _finish_order() -> void:
+	path.clear()
+	target = null
+	order = Order.NONE
+	order_auto = false
+	state = State.IDLE
+
 func _tick_move(delta: float) -> void:
-	var point: Vector2 = order.get("point", spot)
-	if spot.distance_to(point) > 0.1 and (path.is_empty() or path_index >= path.size()) and repath_timer <= 0.0:
-		_set_path(point)
+	if spot.distance_to(order_point) > 0.1 and (path.is_empty() or path_index >= path.size()) and repath_timer <= 0.0:
+		_set_path(order_point)
 	if not _step(delta):
 		return
-	var to := point - spot
+	var to := order_point - spot
 	var distance := to.length()
-	if distance > 0.12 and _next_cell_is_open(point):
+	if distance > ARRIVE_DISTANCE and _next_cell_is_open(order_point):
 		var step := minf(distance, speed * delta)
 		heading = atan2(to.x, to.y)
 		spot += to / distance * step
 		position = Iso.project(spot.x, spot.y)
 		return
+	_finish_order()
+
+func _begin_attack(enemy: Node2D, automatic: bool) -> void:
+	target = enemy
+	order = Order.ATTACK
+	order_auto = automatic
 	path.clear()
-	order = {}
-	state = "idle"
+	state = State.ATTACK
 
 func _tick_attack(delta: float) -> void:
 	if target == null or not is_instance_valid(target) or not target.alive:
-		_finish_attack()
+		_finish_order()
 		return
 	var edge: float = battle.edge_distance(self, target)
-	var reach := range_attack if range_attack > 1.0 else 0.3
+	var reach := range_attack if range_attack > RANGED_THRESHOLD else MELEE_REACH
 	if edge > reach:
 		var info: Array = battle.approach_info(target, spot, radius)
 		_approach(info[0], float(info[1]), delta)
-		if edge <= reach + 0.05 and not target is Unit:
+		if edge <= reach + 0.05 and not (target is Unit):
 			_face(target)
 		return
 	_face(target)
@@ -214,40 +239,27 @@ func _strike() -> void:
 	attack_timer = cooldown
 	if anim.has_anim("attack"):
 		anim.set_anim("attack", true)
-		attack_anim_left = float(anim.ficha.get("anims", {}).get("attack", {}).get("n", 1)) / maxf(1.0, float(anim.ficha.get("anims", {}).get("attack", {}).get("fps", 1)))
-	var damage: float = battle.compute_damage(self, target)
-	var ranged := range_attack > 1.0
-	battle.on_attack(self, target, ranged)
-	target.take_damage(damage, self)
-
-func _finish_attack() -> void:
-	var was_auto := bool(order.get("auto", false))
-	target = null
-	path.clear()
-	if was_auto or str(order.get("type", "")) == "attack":
-		order = {}
-		state = "idle"
-	else:
-		order = {}
-		state = "idle"
+		var attack_anim: Dictionary = anim.ficha.get("anims", {}).get("attack", {})
+		attack_anim_left = float(attack_anim.get("n", 1)) / maxf(1.0, float(attack_anim.get("fps", 1)))
+	var ranged := range_attack > RANGED_THRESHOLD
+	attacked.emit(target, ranged)
+	target.take_damage(Combat.damage(self, target), self)
 
 func _face(other: Node2D) -> void:
-	var p: Vector2 = other.pos_u() if other.has_method("pos_u") else spot
-	var d := p - spot
-	if d.length() > 0.01:
-		heading = atan2(d.x, d.y)
+	var point: Vector2 = other.pos_u() if other.has_method("pos_u") else spot
+	var delta_pos := point - spot
+	if delta_pos.length() > 0.01:
+		heading = atan2(delta_pos.x, delta_pos.y)
 
 func _tick_gather(delta: float) -> void:
 	if target == null or not is_instance_valid(target) or not target.alive or not (target is ResourceNode):
 		_find_source(gather_kind)
 		return
 	var node := target as ResourceNode
-	var stop := radius + node.radius + 0.35
-	if not _approach(node.pos_u(), stop, delta):
+	if not _approach(node.pos_u(), radius + node.radius + 0.35, delta):
 		return
 	_face(node)
-	var rate := 0.8
-	var want := minf(rate * delta, carry_capacity - carry_amount)
+	var want := minf(GATHER_RATE * delta, carry_capacity - carry_amount)
 	if want > 0.0 and node.alive:
 		carry_amount += node.take(want)
 		carry_kind = node.kind
@@ -274,17 +286,17 @@ func _start_return() -> void:
 	var drop: Node2D = battle.nearest_drop(team, carry_kind, spot)
 	if drop == null:
 		target = null
-		state = "idle"
+		state = State.IDLE
 		return
 	target = drop
-	state = "return"
+	state = State.RETURN
 	path.clear()
 
 func _tick_return(delta: float) -> void:
 	if target == null or not is_instance_valid(target) or not target.alive or not (target is Building) or not (target as Building).complete:
 		target = battle.nearest_drop(team, carry_kind, spot)
 		if target == null:
-			state = "idle"
+			state = State.IDLE
 			return
 	var info: Array = battle.approach_info(target, spot, radius)
 	if not _approach(info[0], float(info[1]), delta):
@@ -293,26 +305,22 @@ func _tick_return(delta: float) -> void:
 		battle.add_resource(team, carry_kind, carry_amount)
 		Audio.sfx("entrega", 0.35)
 		carry_amount = 0.0
-	var node: Node2D = battle.nearest_node(gather_kind, spot, 24.0)
+	var node: ResourceNode = battle.nearest_node(gather_kind, spot, 24.0)
 	if node != null:
 		target = node
-		state = "gather"
+		state = State.GATHER
 		path.clear()
 	else:
 		target = null
-		state = "idle"
+		state = State.IDLE
 
 func _tick_build(delta: float) -> void:
 	if target == null or not is_instance_valid(target) or not target.alive or not (target is Building):
-		order = {}
-		target = null
-		state = "idle"
+		_finish_order()
 		return
 	var site := target as Building
 	if site.complete:
-		order = {}
-		target = null
-		state = "idle"
+		_finish_order()
 		return
 	var info: Array = battle.approach_info(site, spot, radius)
 	if not _approach(info[0], float(info[1]), delta):
@@ -328,46 +336,45 @@ func _find_source(kind_wanted: String) -> void:
 	var node: Node2D = battle.nearest_node(kind_wanted, spot, 30.0)
 	if node != null:
 		target = node
-		state = "gather"
+		state = State.GATHER
 		path.clear()
 	else:
 		target = null
-		state = "idle"
+		state = State.IDLE
 
 func order_move(point: Vector2, attack_move: bool = false) -> void:
 	if not alive:
 		return
 	target = null
-	order = {"type": "attack_move" if attack_move else "move", "point": point}
+	order = Order.ATTACK_MOVE if attack_move else Order.MOVE
+	order_auto = false
+	order_point = point
 	_set_path(point)
 	if path.is_empty():
 		path = [point]
-	state = "move"
+	state = State.MOVE
 
 func order_attack(enemy: Node2D) -> void:
 	if not alive:
 		return
-	target = enemy
-	order = {"type": "attack", "target": enemy}
-	path.clear()
-	state = "attack"
+	_begin_attack(enemy, false)
 
 func order_gather(node: Node2D) -> void:
 	if not alive or not is_worker:
 		return
 	target = node
 	gather_kind = (node as ResourceNode).kind
-	order = {"type": "gather", "target": node}
+	order = Order.GATHER
 	path.clear()
-	state = "gather"
+	state = State.GATHER
 
 func order_build(site: Node2D) -> void:
 	if not alive or not is_worker:
 		return
 	target = site
-	order = {"type": "build", "target": site}
+	order = Order.BUILD
 	path.clear()
-	state = "build"
+	state = State.BUILD
 
 func take_damage(amount: float, _attacker: Node2D = null) -> void:
 	if not alive:
@@ -383,12 +390,13 @@ func die() -> void:
 	if not alive:
 		return
 	alive = false
-	state = "dead"
+	state = State.DEAD
+	order = Order.NONE
 	selected = false
 	path.clear()
 	if anim.has_anim("die"):
 		anim.set_anim("die", true)
-	battle.on_unit_died(self)
+	died.emit(self)
 	var tween := create_tween()
 	tween.tween_interval(1.2)
 	tween.tween_callback(queue_free)

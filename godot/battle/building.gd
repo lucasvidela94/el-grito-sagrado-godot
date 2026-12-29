@@ -1,6 +1,9 @@
 class_name Building
 extends Node2D
 
+signal died(building: Building)
+signal attacked(target: Node2D, ranged: bool)
+
 var battle: BattleScreen
 var type_key := ""
 var def: BuildingDef = BuildingDef.new()
@@ -107,8 +110,8 @@ func tick(delta: float) -> void:
 			if edge_distance(target.pos_u()) <= range_attack + size * 0.25:
 				if attack_timer <= 0.0:
 					attack_timer = cooldown
-					var damage: float = battle.compute_damage(self, target)
-					battle.on_attack(self, target, true)
+					var damage: float = Combat.damage(self, target)
+					attacked.emit(target, true)
 					target.take_damage(damage, self)
 	if not queue.is_empty():
 		queue_timer += delta
@@ -134,7 +137,7 @@ func die() -> void:
 		return
 	alive = false
 	selected = false
-	battle.on_building_died(self)
+	died.emit(self)
 	if anim.has_anim("ruina"):
 		anim.set_static("ruina", 0)
 	var tween := create_tween()
