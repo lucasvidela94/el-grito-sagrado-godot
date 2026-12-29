@@ -2,7 +2,7 @@ class_name Building
 extends Node2D
 
 signal died(building: Building)
-signal attacked(target: Node2D, ranged: bool)
+signal attacked(attacker: Building, target: Node2D, ranged: bool)
 
 var battle: BattleScreen
 var type_key := ""
@@ -31,7 +31,7 @@ var alive := true
 var anim: SheetAnim
 var _sprite: Sprite2D
 
-func setup(owner_battle: Node, type_name: String, team_id: int, top_left: Vector2i, built: bool = true) -> void:
+func setup(owner_battle: BattleScreen, type_name: String, team_id: int, top_left: Vector2i, built: bool = true) -> void:
 	battle = owner_battle
 	type_key = type_name
 	team = team_id
@@ -85,11 +85,11 @@ func _refresh_visual() -> void:
 func add_build(work_seconds: float) -> void:
 	if complete or not alive:
 		return
+	var previous := progress
 	progress = minf(1.0, progress + work_seconds / build_time)
-	hp = max_hp * (0.05 + 0.95 * progress)
+	hp = minf(max_hp, hp + max_hp * 0.95 * (progress - previous))
 	if progress >= 1.0:
 		complete = true
-		hp = max_hp
 		_refresh_visual()
 		battle.on_building_completed(self)
 
@@ -111,8 +111,11 @@ func tick(delta: float) -> void:
 				if attack_timer <= 0.0:
 					attack_timer = cooldown
 					var damage: float = Combat.damage(self, target)
-					attacked.emit(target, true)
+					attacked.emit(self, target, true)
 					target.take_damage(damage, self)
+			else:
+				target = null
+				think_timer = 0.0
 	if not queue.is_empty():
 		queue_timer += delta
 		var unit_type := queue[0]

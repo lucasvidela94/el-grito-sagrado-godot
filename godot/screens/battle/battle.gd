@@ -37,7 +37,7 @@ var paused := false
 var finished := false
 var elapsed := 0.0
 var stats := {"kills": 0, "losses": 0, "built": 0}
-var _rng := RandomNumberGenerator.new()
+var rng := RandomNumberGenerator.new()
 var _biome := "pampa"
 
 var dragging := false
@@ -59,7 +59,7 @@ func build(args: Dictionary) -> void:
 		scenario = Scenarios.skirmish(0)
 	map_size = scenario.map_size
 	_biome = scenario.biome
-	_rng.seed = scenario.seed_value
+	rng.seed = scenario.seed_value
 	var backdrop := ColorRect.new()
 	backdrop.color = Style.BG
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -141,7 +141,7 @@ func is_solid(cell: Vector2i) -> bool:
 func find_path(from: Vector2, to: Vector2) -> Array[Vector2]:
 	return grid.find_path(from, to)
 
-func _can_place(top_left: Vector2i, footprint: int) -> bool:
+func can_place(top_left: Vector2i, footprint: int) -> bool:
 	return grid.can_place(top_left, footprint)
 
 func _block_footprint(building: Building) -> void:
@@ -160,7 +160,7 @@ func extra_trains(team_id: int, type_key: String) -> Array:
 		return []
 	return scenario.player.trains.get(type_key, [])
 
-func _create_building(team_id: int, type_key: String, top_left: Vector2i, built: bool) -> Building:
+func create_building(team_id: int, type_key: String, top_left: Vector2i, built: bool) -> Building:
 	var building := Building.new()
 	building.setup(self, type_key, team_id, top_left, built)
 	entities.add_child(building)
@@ -170,7 +170,7 @@ func _create_building(team_id: int, type_key: String, top_left: Vector2i, built:
 	building.attacked.connect(_on_attack_event)
 	return building
 
-func _spawn_unit(team_id: int, type_key: String, point: Vector2) -> Unit:
+func spawn_unit(team_id: int, type_key: String, point: Vector2) -> Unit:
 	var unit := Unit.new()
 	unit.setup(self, type_key, team_id, point)
 	entities.add_child(unit)
@@ -182,7 +182,7 @@ func _spawn_unit(team_id: int, type_key: String, point: Vector2) -> Unit:
 func _on_attack_event(attacker: Node2D, target: Node2D, ranged: bool) -> void:
 	on_attack(attacker, target, ranged)
 
-func _spawn_node(type_key: String, point: Vector2) -> ResourceNode:
+func spawn_node(type_key: String, point: Vector2) -> ResourceNode:
 	if not GameData.nodes.has(type_key):
 		return null
 	var node := ResourceNode.new()
@@ -251,9 +251,6 @@ func pop_used(team_id: int) -> int:
 func has_pop_room(team_id: int, unit_type: String) -> bool:
 	return pop_used(team_id) + GameData.unit(unit_type).pop <= pop_cap(team_id)
 
-func compute_damage(attacker: Node2D, target: Node2D) -> float:
-	return Combat.damage(attacker, target)
-
 func on_attack(attacker: Node2D, _target: Node2D, ranged: bool) -> void:
 	if ranged:
 		var sound := "flecha"
@@ -265,9 +262,9 @@ func on_attack(attacker: Node2D, _target: Node2D, ranged: bool) -> void:
 				sound = "canon"
 			elif (attacker as Unit).def.projectile == "bala":
 				sound = "fusil"
-		Audio.sfx(sound, 0.45, _rng.randf_range(0.92, 1.08))
+		Audio.sfx(sound, 0.45, rng.randf_range(0.92, 1.08))
 	else:
-		Audio.sfx("sable" if _rng.randf() < 0.5 else "golpe", 0.4, _rng.randf_range(0.9, 1.12))
+		Audio.sfx("sable" if rng.randf() < 0.5 else "golpe", 0.4, rng.randf_range(0.9, 1.12))
 
 func on_unit_died(unit: Unit) -> void:
 	selected_units.erase(unit)
@@ -276,9 +273,7 @@ func on_unit_died(unit: Unit) -> void:
 		stats.losses = int(stats.losses) + 1
 	else:
 		stats.kills = int(stats.kills) + 1
-	Audio.sfx("caido", 0.35, _rng.randf_range(0.9, 1.1))
-	if finished or player_camp == null or enemy_camp == null:
-		return
+	Audio.sfx("caido", 0.35, rng.randf_range(0.9, 1.1))
 
 func on_building_died(building: Building) -> void:
 	_unblock_footprint(building)
@@ -297,12 +292,25 @@ func on_building_completed(building: Building) -> void:
 	Audio.sfx("construido", 0.6)
 
 func spawn_trained(building: Building, unit_type: String) -> void:
-	var rect := building.footprint_rect()
-	var preferred := Vector2(rect.position.x + rect.size.x * 0.5, rect.end.y + 0.6)
-	var spot: Vector2 = grid.free_spot_near(rect, preferred)
-	var unit := _spawn_unit(building.team, unit_type, spot)
+	var spot := _free_unit_spot(building.footprint_rect())
+	var unit := spawn_unit(building.team, unit_type, spot)
 	unit.heading = 0.0
 	Audio.sfx("listo", 0.45)
+
+func _free_unit_spot(rect: Rect2) -> Vector2:
+	var base := Vector2(rect.position.x + rect.size.x * 0.5, rect.end.y + 0.6)
+	for i in 8:
+		var preferred := base + Vector2(float(i % 4) - 1.5, float(i / 4))
+		var spot: Vector2 = grid.free_spot_near(rect, preferred)
+		if not unit_occupied(spot):
+			return spot
+	return grid.free_spot_near(rect, base)
+
+func unit_occupied(point: Vector2) -> bool:
+	for unit in registry.units:
+		if is_instance_valid(unit) and unit.alive and unit.spot.distance_to(point) < 0.55:
+			return true
+	return false
 
 func queue_unit(building: Building, unit_type: String) -> void:
 	if building == null or not is_instance_valid(building) or not building.alive or not building.complete:
@@ -353,7 +361,7 @@ func _update_ghost() -> void:
 	var world_u := _mouse_world()
 	var center := Vector2i(floori(world_u.x), floori(world_u.y))
 	ghost_cell = center - Vector2i(footprint / 2, footprint / 2)
-	ghost_valid = _can_place(ghost_cell, footprint)
+	ghost_valid = can_place(ghost_cell, footprint)
 	ghost.position = Iso.project(ghost_cell.x + footprint * 0.5, ghost_cell.y + footprint * 0.5)
 	ghost.modulate = Color(0.62, 1.0, 0.62, 0.82) if ghost_valid else Color(1.0, 0.42, 0.38, 0.78)
 
@@ -371,16 +379,13 @@ func _try_place(keep: bool) -> void:
 		_cancel_placement()
 		return
 	pay(1, def.cost)
-	var site := _create_building(1, type_key, ghost_cell, false)
+	var site := create_building(1, type_key, ghost_cell, false)
 	Audio.sfx("martillo", 0.7)
 	for unit in selected_units:
 		if unit.is_worker:
 			unit.order_build(site)
 	if not keep:
 		_cancel_placement()
-
-func refresh_ghost_visual() -> void:
-	_update_ghost()
 
 func _spawn_wave() -> void:
 	if finished or enemy_camp == null or not waves.active():
@@ -390,10 +395,14 @@ func _spawn_wave() -> void:
 	var count := waves.consume_count()
 	var target_point: Vector2 = player_camp.pos_u() if player_camp != null else player_base
 	for i in count:
-		var type_key := waves.next_unit(_rng)
-		var spot := enemy_base + Vector2(-2.0 + i * 0.9, 4.6 + _rng.randf_range(-0.6, 0.8))
-		var unit := _spawn_unit(2, type_key, spot)
-		unit.order_move(target_point + Vector2(_rng.randf_range(-2.0, 2.0), _rng.randf_range(-2.0, 2.0)), true)
+		var type_key := waves.next_unit(rng)
+		var wanted := Vector2i(int(enemy_base.x) - 2 + (i % 6), int(enemy_base.y) + 5 + int(i / 6))
+		var cell := grid.nearest_open(wanted, 8)
+		var spot := Vector2(wanted.x + 0.5, wanted.y + 0.5)
+		if cell.x >= 0:
+			spot = Vector2(cell.x + 0.5, cell.y + 0.5)
+		var unit := spawn_unit(2, type_key, spot)
+		unit.order_move(target_point + Vector2(rng.randf_range(-2.0, 2.0), rng.randf_range(-2.0, 2.0)), true)
 	Audio.sfx("alarma", 0.65)
 	hud.show_banner("¡Ataque enemigo!", 2.6)
 
@@ -661,33 +670,51 @@ func _issue_order(point: Vector2) -> void:
 func _separate_units(delta: float) -> void:
 	var count := units.size()
 	for i in count:
-		var first = units[i]
+		var first: Variant = units[i]
 		if not is_instance_valid(first):
 			continue
 		var a := first as Unit
 		if not a.alive:
 			continue
 		for j in range(i + 1, count):
-			var second = units[j]
+			var second: Variant = units[j]
 			if not is_instance_valid(second):
 				continue
 			var b := second as Unit
 			if not b.alive:
 				continue
 			var diff := b.spot - a.spot
-			var d := diff.length()
-			var min_d := (a.radius + b.radius) * 0.92
-			if d < min_d and d > 0.0001:
-				var push := diff / d * (min_d - d) * 0.5 * minf(1.0, delta * 10.0)
-				a.spot -= push
-				b.spot += push
+			var distance := diff.length()
+			var min_distance := (a.radius + b.radius) * 0.92
+			if distance >= min_distance:
+				continue
+			var direction: Vector2
+			if distance > 0.0001:
+				direction = diff / distance
+			else:
+				var angle := float((a.get_instance_id() + b.get_instance_id()) % 628) * 0.01
+				direction = Vector2(cos(angle), sin(angle))
+			var push := direction * (min_distance - maxf(distance, 0.0)) * 0.5 * minf(1.0, delta * 10.0)
+			var next_a := a.spot - push
+			var next_b := b.spot + push
+			if not grid.is_solid(Vector2i(floori(next_a.x), floori(next_a.y))):
+				a.spot = next_a
 				a.position = Iso.project(a.spot.x, a.spot.y)
+			if not grid.is_solid(Vector2i(floori(next_b.x), floori(next_b.y))):
+				b.spot = next_b
 				b.position = Iso.project(b.spot.x, b.spot.y)
 
 func _process(delta: float) -> void:
 	if running and not paused and not finished:
 		elapsed += delta
 		_update_camera(delta)
+		if dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			dragging = false
+			if drag_moved and drag_start.distance_to(drag_now) > 12.0:
+				_box_select(Rect2(drag_start, drag_now - drag_start).abs(), Input.is_key_pressed(KEY_SHIFT))
+			elif not drag_moved:
+				_click_select(drag_now, Input.is_key_pressed(KEY_SHIFT))
+			drag_layer.queue_redraw()
 		registry.tick_units(delta)
 		registry.tick_dying(delta)
 		_separate_units(delta)

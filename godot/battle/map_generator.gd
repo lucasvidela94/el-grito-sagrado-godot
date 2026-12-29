@@ -37,9 +37,9 @@ func populate(scenario: Scenario) -> void:
 	_spawn_base(2, battle.enemy_base, scenario.enemy)
 	_scatter_wild()
 	for type_key in scenario.player.units:
-		battle._spawn_unit(1, type_key, battle.player_base + Vector2(-1.6 + _rng.randf_range(-1.6, 1.6), 4.6 + _rng.randf_range(-0.8, 1.4)))
+		battle.spawn_unit(1, type_key, battle.player_base + Vector2(-1.6 + _rng.randf_range(-1.6, 1.6), 4.6 + _rng.randf_range(-0.8, 1.4)))
 	for type_key in scenario.enemy.units:
-		battle._spawn_unit(2, type_key, battle.enemy_base + Vector2(-1.4 + _rng.randf_range(-1.6, 1.6), 4.4 + _rng.randf_range(-0.8, 1.2)))
+		battle.spawn_unit(2, type_key, battle.enemy_base + Vector2(-1.4 + _rng.randf_range(-1.6, 1.6), 4.4 + _rng.randf_range(-0.8, 1.2)))
 
 func _spawn_base(team_id: int, center: Vector2, side: Scenario.Side) -> void:
 	for i in side.buildings.size():
@@ -53,7 +53,7 @@ func _spawn_base(team_id: int, center: Vector2, side: Scenario.Side) -> void:
 			top_left = _find_prop_slot(center, footprint, i)
 			if top_left.x < 0:
 				continue
-		var building := battle._create_building(team_id, type_key, top_left, true)
+		var building := battle.create_building(team_id, type_key, top_left, true)
 		if i == 0:
 			if team_id == 1:
 				battle.player_camp = building
@@ -97,7 +97,7 @@ func _place_near(type_key: String, center: Vector2, min_radius: float, max_radiu
 		var point := center + Vector2(cos(angle) * distance, sin(angle) * distance)
 		var cell := Vector2i(floori(point.x), floori(point.y))
 		if battle.grid.in_bounds(cell) and not battle.grid.is_solid(cell):
-			battle._spawn_node(type_key, Vector2(cell.x + 0.5, cell.y + 0.5))
+			battle.spawn_node(type_key, Vector2(cell.x + 0.5, cell.y + 0.5))
 			return
 
 func _place_random(type_key: String) -> void:
@@ -109,5 +109,5 @@ func _place_random(type_key: String) -> void:
 			continue
 		if absf(float(cell.x) - battle.enemy_base.x) + absf(float(cell.y) - battle.enemy_base.y) < BASE_CLEARANCE:
 			continue
-		battle._spawn_node(type_key, Vector2(cell.x + 0.5, cell.y + 0.5))
+		battle.spawn_node(type_key, Vector2(cell.x + 0.5, cell.y + 0.5))
 		return

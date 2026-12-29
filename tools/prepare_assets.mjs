@@ -9,7 +9,7 @@ const GENERATED = path.join(ROOT, 'godot', 'generated');
 const STAGING = path.join(GENERATED, '.staging');
 const ASSETS = path.join(STAGING, 'assets');
 const CLIPS = path.join(STAGING, 'audio_clips');
-const DATA = path.join(GENERATED, 'data');
+const DATA = path.join(STAGING, 'data');
 
 const VOICE_PACKS = ['efectos', 'unidades', 'm01', 'menu'];
 const MUSIC = ['menu', 'mar', 'calma', 'batalla', 'andina', 'criolla', 'galesa', 'tango', 'triunfo', 'derrota', 'tension', 'fogon'];
@@ -74,6 +74,8 @@ for (const name of ['assets', 'audio_clips']) {
 	fs.rmSync(path.join(GENERATED, name), { recursive: true, force: true });
 	fs.renameSync(path.join(STAGING, name), path.join(GENERATED, name));
 }
+fs.mkdirSync(path.join(GENERATED, 'data'), { recursive: true });
+fs.cpSync(path.join(STAGING, 'data'), path.join(GENERATED, 'data'), { recursive: true });
 fs.rmSync(STAGING, { recursive: true, force: true });
 const count = dir => fs.readdirSync(dir, { recursive: true }).filter(f => !fs.statSync(path.join(dir, f)).isDirectory()).length;
 console.log(`sprites=${Object.keys(fichas).length} masks=${split} assets=${count(path.join(GENERATED, 'assets'))} clips=${count(path.join(GENERATED, 'audio_clips'))} packs=${VOICE_PACKS.join(',')}`);

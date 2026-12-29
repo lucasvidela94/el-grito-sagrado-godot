@@ -8,6 +8,7 @@ on:
 jobs:
   unit-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Install Godot 4.7.2
@@ -18,10 +19,10 @@ jobs:
           ln -s "$HOME/godot/Godot_v4.7.2-stable_linux.x86_64" "$HOME/.local/bin/godot"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Import project resources
-        run: godot --headless --path godot --import || true
+        run: timeout 240 godot --headless --path godot --import
       - name: Run pure unit tests
-        run: godot --headless --path godot res://tests/unit/unit_tests.tscn
+        run: bash tools/run_tests.sh unit
 
       # The asset-backed suite (res://tests/smoke.tscn) needs the original game mirror:
-      #   node tools/setup.mjs && godot --headless --path godot res://tests/smoke.tscn
+      #   node tools/setup.mjs && bash tools/run_tests.sh smoke
       # It is not run in public CI because the original assets are not redistributed.

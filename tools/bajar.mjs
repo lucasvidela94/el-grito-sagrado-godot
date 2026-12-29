@@ -42,7 +42,13 @@ add('/favicon.ico', 'favicon.ico');
 add('/apple-touch-icon.png', 'apple-touch-icon.png');
 add('/manifest.webmanifest', 'manifest.webmanifest');
 
-const sprites = Object.keys(JSON.parse(fs.readFileSync(path.join(DESTINO, 'jugar/sprites/index.json'), 'utf8')));
+const indexDir = path.join(DESTINO, 'jugar/sprites');
+fs.mkdirSync(indexDir, { recursive: true });
+const indexRes = await fetch(ORIGEN + '/jugar/sprites/index.json');
+if (!indexRes.ok) throw new Error('index.json: HTTP ' + indexRes.status);
+const indexText = await indexRes.text();
+fs.writeFileSync(path.join(indexDir, 'index.json'), indexText);
+const sprites = Object.keys(JSON.parse(indexText));
 const yaBajados = new Set(tareas.map(t => t.rel));
 for (const s of sprites) {
   const rel = `jugar/sprites/${s}.webp`;

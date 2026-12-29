@@ -2,7 +2,7 @@ class_name Unit
 extends Node2D
 
 signal died(unit: Unit)
-signal attacked(target: Node2D, ranged: bool)
+signal attacked(attacker: Unit, target: Node2D, ranged: bool)
 
 enum State { IDLE, MOVE, ATTACK, GATHER, RETURN, BUILD, DEAD }
 enum Order { NONE, MOVE, ATTACK_MOVE, ATTACK, GATHER, BUILD }
@@ -38,6 +38,9 @@ var state: State = State.IDLE
 var order: Order = Order.NONE
 var order_auto := false
 var order_point := Vector2.ZERO
+var resume_attack_move := false
+var last_spot := Vector2.ZERO
+var stale_time := 0.0
 var target: Node2D = null
 var spot := Vector2.ZERO
 var path: Array[Vector2] = []
@@ -70,7 +73,7 @@ func setup(owner_battle: BattleScreen, type_name: String, team_id: int, point: V
 	sight = def.sight
 	is_worker = def.worker
 	spot = point
-	heading = randf() * TAU
+	heading = battle.rng.randf() * TAU
 	position = Iso.project(spot.x, spot.y)
 	_sprite = Sprite2D.new()
 	add_child(_sprite)
@@ -96,6 +99,12 @@ func tick(delta: float) -> void:
 	think_timer -= delta
 	repath_timer -= delta
 	attack_anim_left = maxf(0.0, attack_anim_left - delta)
+	if state == State.MOVE:
+		if spot.distance_to(last_spot) > 0.04:
+			last_spot = spot
+			stale_time = 0.0
+		else:
+			stale_time += delta
 	if is_military() and think_timer <= 0.0 and (state == State.IDLE or (state == State.MOVE and order == Order.ATTACK_MOVE)):
 		think_timer = THINK_INTERVAL
 		var enemy: Node2D = battle.find_enemy_near(team, spot, sight)
@@ -176,7 +185,8 @@ func _approach(point: Vector2, stop_dist: float, delta: float) -> bool:
 		return true
 	var route_done := path.is_empty() or path_index >= path.size()
 	var goal_moved := path_goal.distance_to(point) > GOAL_MOVE_THRESHOLD
-	if repath_timer <= 0.0 and (route_done or goal_moved):
+	var same_cell := Vector2i(floori(spot.x), floori(spot.y)) == Vector2i(floori(point.x), floori(point.y))
+	if repath_timer <= 0.0 and (route_done or goal_moved) and not same_cell:
 		_set_path(point)
 	var arrived := _step(delta)
 	if not arrived:
@@ -191,28 +201,38 @@ func _approach(point: Vector2, stop_dist: float, delta: float) -> bool:
 	return spot.distance_to(point) <= stop_dist + 0.06
 
 func _finish_order() -> void:
+	var resume := order == Order.ATTACK and order_auto and resume_attack_move
 	path.clear()
 	target = null
 	order = Order.NONE
 	order_auto = false
+	resume_attack_move = false
 	state = State.IDLE
+	if resume:
+		order = Order.ATTACK_MOVE
+		_set_path(order_point)
+		if not path.is_empty():
+			state = State.MOVE
+			last_spot = spot
+			stale_time = 0.0
 
 func _tick_move(delta: float) -> void:
-	if spot.distance_to(order_point) > 0.1 and (path.is_empty() or path_index >= path.size()) and repath_timer <= 0.0:
+	if (path.is_empty() or path_index >= path.size()) and repath_timer <= 0.0:
 		_set_path(order_point)
-	if not _step(delta):
-		return
-	var to := order_point - spot
-	var distance := to.length()
-	if distance > ARRIVE_DISTANCE and _next_cell_is_open(order_point):
-		var step := minf(distance, speed * delta)
-		heading = atan2(to.x, to.y)
-		spot += to / distance * step
-		position = Iso.project(spot.x, spot.y)
-		return
-	_finish_order()
+	var arrived := _step(delta)
+	if arrived:
+		var to := order_point - spot
+		var distance := to.length()
+		if distance > ARRIVE_DISTANCE and _next_cell_is_open(order_point):
+			var step := minf(distance - ARRIVE_DISTANCE, speed * delta)
+			heading = atan2(to.x, to.y)
+			spot += to / distance * step
+			position = Iso.project(spot.x, spot.y)
+	if spot.distance_to(order_point) <= ARRIVE_DISTANCE or stale_time > 0.6:
+		_finish_order()
 
 func _begin_attack(enemy: Node2D, automatic: bool) -> void:
+	resume_attack_move = automatic and order == Order.ATTACK_MOVE
 	target = enemy
 	order = Order.ATTACK
 	order_auto = automatic
@@ -242,7 +262,7 @@ func _strike() -> void:
 		var attack_anim: Dictionary = anim.ficha.get("anims", {}).get("attack", {})
 		attack_anim_left = float(attack_anim.get("n", 1)) / maxf(1.0, float(attack_anim.get("fps", 1)))
 	var ranged := range_attack > RANGED_THRESHOLD
-	attacked.emit(target, ranged)
+	attacked.emit(self, target, ranged)
 	target.take_damage(Combat.damage(self, target), self)
 
 func _face(other: Node2D) -> void:
@@ -256,6 +276,9 @@ func _tick_gather(delta: float) -> void:
 		_find_source(gather_kind)
 		return
 	var node := target as ResourceNode
+	if carry_amount > 0.01 and carry_kind != node.kind:
+		_start_return()
+		return
 	if not _approach(node.pos_u(), radius + node.radius + 0.35, delta):
 		return
 	_face(node)
@@ -350,9 +373,9 @@ func order_move(point: Vector2, attack_move: bool = false) -> void:
 	order_auto = false
 	order_point = point
 	_set_path(point)
-	if path.is_empty():
-		path = [point]
 	state = State.MOVE
+	last_spot = spot
+	stale_time = 0.0
 
 func order_attack(enemy: Node2D) -> void:
 	if not alive:

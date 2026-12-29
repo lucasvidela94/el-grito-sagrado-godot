@@ -13,7 +13,7 @@ var alive := true
 var spot := Vector2.ZERO
 var anim: SheetAnim
 
-func setup(owner_battle: Node, type_name: String, point: Vector2) -> void:
+func setup(owner_battle: BattleScreen, type_name: String, point: Vector2) -> void:
 	battle = owner_battle
 	type_key = type_name
 	def = GameData.node(type_name)

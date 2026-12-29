@@ -36,11 +36,12 @@ func tick_buildings(delta: float) -> void:
 			building.tick(delta)
 
 func tick_dying(delta: float) -> void:
-	for candidate in dying.duplicate():
+	for i in range(dying.size() - 1, -1, -1):
+		var candidate: Variant = dying[i]
 		if is_instance_valid(candidate):
-			candidate.tick(delta)
+			(candidate as Unit).tick(delta)
 		else:
-			dying.erase(candidate)
+			dying.remove_at(i)
 
 func alive_count(team_id: int) -> int:
 	var total := 0
@@ -55,7 +56,7 @@ func find_enemy_near(team_id: int, point: Vector2, radius: float) -> Node2D:
 	for unit in units:
 		if not is_instance_valid(unit) or not unit.alive or unit.team == team_id:
 			continue
-		var distance := maxf(0.0, point.distance_to(unit.spot) - unit.radius) - radius * 0.35
+		var distance := maxf(0.0, point.distance_to(unit.spot) - unit.radius)
 		if distance <= radius and distance < best_distance:
 			best_distance = distance
 			best = unit

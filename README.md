@@ -109,12 +109,12 @@ godot/
 
 ```bash
 npm run test:unit    # 25 checks puros, sin assets: rejilla/A*, economía, combate, oleadas (lo que corre CI)
-npm run test:smoke   # 34 checks con assets: contenido (18 escenarios) + integración de batalla
-npm test             # ambos
+npm run test:smoke   # 45 checks con assets: contenido (18 escenarios) + integración de batalla
+npm test             # ambos (vía tools/run_tests.sh, con timeout y verificación de log)
 ```
 
 - **Unitarias** (`godot/tests/unit/`): no necesitan `generated/`, así que corren en GitHub Actions sobre un clone limpio (`.github/workflows/ci.yml`).
-- **Smoke** (`godot/tests/smoke_test.gd`): valida los 15 escenarios de campaña y los 3 de modo libre (ids de unidades/edificios/entrenamientos y sprites existentes) y juega una batalla (recolección, entrenamiento, construcción, combate, objetivo amurallado inalcanzable, animación de muerte y limpieza de registros).
+- **Smoke** (`godot/tests/smoke_test.gd`): valida los 15 escenarios de campaña y los 3 de modo libre (ids de unidades/edificios/entrenamientos y sprites existentes) y juega batallas: recolección, entrenamiento sin apilamiento, construcción, combate y señal `attacked`, objetivo amurallado inalcanzable (ataque y movimiento), reanudación de ataque-y-avanzar, animación de muerte, limpieza de registros y modales de victoria/derrota.
 
 ## Herramientas
 
@@ -146,4 +146,8 @@ Este repositorio es un port no oficial y no está afiliado al autor original. **
 
 ## Auditoría
 
-La arquitectura se validó con dos revisiones por pares de solo lectura (parley con Claude Code · Opus 5.6, conversación `cnv_9b49cfe05ad6d165`) antes y después de la reestructuración. Se aplicaron: separación de autoloads, datos tipados (`UnitDef`, `BuildingDef`, `NodeDef`, `Scenario`), servicios extraídos (`BattleGrid`, `Economy`, `Combat`, `WaveDirector`, `BattleCamera`, `EntityRegistry`, `MapGenerator`), tema centralizado, escenas `.tscn` por pantalla, estados y órdenes de `Unit` con enums y señales `died`/`attacked`, y pruebas separadas puras (CI) e integración.
+La arquitectura se validó con tres rondas de revisión por pares de solo lectura (parley con Claude Code · Opus 5.6, conversación `cnv_9b49cfe05ad6d165`): diseño previo a la reestructuración, auditoría posterior y code review final sobre el código.
+
+Correcciones salidas de la auditoría: separación de autoloads, datos tipados (`UnitDef`, `BuildingDef`, `NodeDef`, `Scenario`), servicios extraídos (`BattleGrid`, `Economy`, `Combat`, `WaveDirector`, `BattleCamera`, `EntityRegistry`, `MapGenerator`), tema centralizado, escenas `.tscn` por pantalla, `Unit` con enums `State`/`Order` y señales `died`/`attacked`, y pruebas separadas puras (CI) e integración.
+
+Correcciones salidas del code review: firma de la señal `attacked(attacker, target, ranged)`, `setup.mjs` funcionando en un clone limpio, unidades entrenadas sin superponerse, lista de moribundos sin errores al liberar cadáveres, fin de órdenes de movimiento inalcanzables sin atravesar muros ni quedar trabadas, reanudación de ataque-y-avanzar tras un combate automático, torres que sueltan blancos fuera de rango, carga de recursos sin cambiar de tipo, `is_modal_open()` correcto (briefing/pausa/resultado), separación de unidades con solidez, oleadas dentro del mapa, arrastre de selección que no queda colgado, generación determinista, y CI con timeout y verificación de log.

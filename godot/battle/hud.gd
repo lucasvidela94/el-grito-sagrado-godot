@@ -268,8 +268,8 @@ func _open_modal() -> VBoxContainer:
 	return box
 
 func show_briefing(on_start: Callable) -> void:
-	_modal_kind = "briefing"
 	var box := _open_modal()
+	_modal_kind = "briefing"
 	box.add_child(Style.title(scenario.title, 42))
 	var meta_parts: Array[String] = []
 	for value in [scenario.year, scenario.date, scenario.subtitle, scenario.place]:
@@ -314,8 +314,8 @@ func show_briefing(on_start: Callable) -> void:
 	box.add_child(start)
 
 func show_pause(on_resume: Callable, on_menu: Callable) -> void:
-	_modal_kind = "pause"
 	var box := _open_modal()
+	_modal_kind = "pause"
 	box.add_child(Style.title("Pausa", 40, Style.CREAM, HORIZONTAL_ALIGNMENT_CENTER))
 	var resume := Style.button("Seguir jugando", "red", 22)
 	resume.pressed.connect(on_resume)
@@ -325,8 +325,8 @@ func show_pause(on_resume: Callable, on_menu: Callable) -> void:
 	box.add_child(menu)
 
 func show_result(win: bool, text: String, stats: Dictionary, primary_label: String, on_primary: Callable, on_menu: Callable) -> void:
-	_modal_kind = "result"
 	var box := _open_modal()
+	_modal_kind = "result"
 	box.add_child(Style.title("Victoria" if win else "Derrota", 52, Style.GOLD if win else Style.BAD, HORIZONTAL_ALIGNMENT_CENTER))
 	if text != "":
 		box.add_child(Style.wrapped(text, 21, Style.CREAM, "italic"))

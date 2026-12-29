@@ -47,7 +47,7 @@ func _test_grid() -> void:
 		for dx in range(-1, 2):
 			if dx != 0 or dz != 0:
 				walled.block(Vector2i(6 + dx, 6 + dz), owner)
-	check(walled.find_path(Vector2(2.5, 6.5), Vector2(6.5, 6.5)).is_empty() or not walled.is_solid(Vector2i(6, 6)), "sealed cell stays blocked")
+	check(walled.find_path(Vector2(2.5, 6.5), Vector2(6.5, 6.5)).is_empty(), "sealed cell has no path to it")
 
 func _test_economy() -> void:
 	print("unit: economy")

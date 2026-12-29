@@ -26,7 +26,7 @@ func step(battle: BattleScreen, seconds: float, dt: float = 0.05) -> void:
 func _ready() -> void:
 	_test_content()
 	_test_battle()
-	_test_walled_target()
+	await _test_walled_target()
 	print("smoke: result")
 	if failures.is_empty():
 		print("SMOKE OK")
@@ -113,13 +113,27 @@ func _test_battle() -> void:
 	check(player_unit_count(battle) == units_before + 1, "trained unit spawned")
 	check(battle.player_camp.queue.is_empty(), "queue drained")
 
+	var existing: Array = battle.units.duplicate()
+	battle.economy.add(1, "c", 200.0)
+	var pop_before: int = battle.pop_cap(1)
+	battle.queue_unit(battle.player_camp, "marinero")
+	step(battle, 2.0)
+	battle.queue_unit(battle.player_camp, "marinero")
+	step(battle, 26.0)
+	var fresh: Array[Unit] = []
+	for unit in battle.units:
+		if not existing.has(unit):
+			fresh.append(unit)
+	check(fresh.size() == 2 and pop_before >= 10, "two more units trained")
+	check(fresh.size() == 2 and fresh[0].spot.distance_to(fresh[1].spot) > 0.4, "trained units do not stack on spawn")
+
 	var site_cell := Vector2i(int(battle.player_base.x) + 5, int(battle.player_base.y) - 1)
-	while not battle._can_place(site_cell, 2) and site_cell.x < battle.map_size - 4:
+	while not battle.can_place(site_cell, 2) and site_cell.x < battle.map_size - 4:
 		site_cell.x += 1
-	check(battle._can_place(site_cell, 2), "free 2x2 spot for rancho")
+	check(battle.can_place(site_cell, 2), "free 2x2 spot for rancho")
 	var cap_before: int = battle.pop_cap(1)
 	battle.pay(1, GameData.building("rancho").cost)
-	var site: Building = battle._create_building(1, "rancho", site_cell, false)
+	var site: Building = battle.create_building(1, "rancho", site_cell, false)
 	check(not site.complete and site.progress == 0.0, "site starts unfinished")
 	for unit in workers:
 		unit.order_build(site)
@@ -128,22 +142,25 @@ func _test_battle() -> void:
 	check(battle.pop_cap(1) == cap_before + 5, "rancho adds 5 pop cap")
 
 	var duel_spot: Vector2 = military[0].spot + Vector2(1.6, 0.0)
-	var dummy: Unit = battle._spawn_unit(2, "amotinado", duel_spot)
+	var dummy: Unit = battle.spawn_unit(2, "amotinado", duel_spot)
+	var signal_hits := [0]
+	military[0].attacked.connect(func(_attacker: Unit, _target: Node2D, _ranged: bool) -> void: signal_hits[0] += 1)
 	for unit in military:
 		unit.order_attack(dummy)
 	var hp_before: float = dummy.hp
 	var kills_before: int = int(battle.stats.kills)
 	step(battle, 14.0)
 	check(not dummy.alive or dummy.hp < hp_before or int(battle.stats.kills) > kills_before, "military damages an enemy")
+	check(signal_hits[0] > 0, "attacked signal fires with attacker, target and range")
 	check(not battle.units.has(dummy), "dead units leave the registry")
 
-	battle._spawn_unit(2, "amotinado", battle.player_base + Vector2(2.5, 3.0))
+	battle.spawn_unit(2, "amotinado", battle.player_base + Vector2(2.5, 3.0))
 	var found_enemy: Node2D = battle.find_enemy_near(1, battle.player_base, 12.0)
 	check(found_enemy != null and found_enemy.team == 2, "find_enemy_near finds an enemy near the base")
 	var empty_enemy: Node2D = battle.find_enemy_near(1, Vector2(3.0, 3.0), 1.0)
 	check(empty_enemy == null, "find_enemy_near returns null in an empty area")
 
-	var victim: Unit = battle._spawn_unit(2, "amotinado", military[0].spot + Vector2(1.2, 0.0))
+	var victim: Unit = battle.spawn_unit(2, "amotinado", military[0].spot + Vector2(1.2, 0.0))
 	victim.take_damage(999.0)
 	check(battle.dying.has(victim) and victim.state == Unit.State.DEAD, "dead unit moves to the dying list")
 	var first_frame: int = victim.anim.frame_index
@@ -159,8 +176,15 @@ func _test_walled_target() -> void:
 	add_child(battle)
 	battle.build({"scenario": Scenarios.campaign_mission(0), "auto_start": true})
 	battle.set_process(false)
-	var probe: Unit = battle._spawn_unit(2, "amotinado", battle.player_base + Vector2(2.5, 3.0))
+	var probe: Unit = battle.spawn_unit(2, "amotinado", battle.player_base + Vector2(2.5, 3.0))
+	var probe_far: Unit = battle.spawn_unit(2, "amotinado", battle.player_base + Vector2(5.5, 4.5))
 	check(battle.find_enemy_near(1, battle.player_base, 12.0) == probe, "find_enemy_near returns the closest enemy")
+	battle.registry.units.erase(probe)
+	battle.registry.units.erase(probe_far)
+	battle.dying.erase(probe)
+	battle.dying.erase(probe_far)
+	probe.queue_free()
+	probe_far.queue_free()
 	var cell := Vector2i(30, 40)
 	var wall := RefCounted.new()
 	for dz in range(-1, 2):
@@ -169,18 +193,50 @@ func _test_walled_target() -> void:
 				continue
 			battle.grid.block(cell + Vector2i(dx, dz), wall)
 	var sealed: Vector2 = Vector2(cell.x + 0.5, cell.y + 0.5)
-	var target: Unit = battle._spawn_unit(2, "amotinado", sealed)
-	var attacker: Unit = battle._spawn_unit(1, "leal", sealed + Vector2(4.0, 0.0))
+	var target: Unit = battle.spawn_unit(2, "amotinado", sealed)
+	var attacker: Unit = battle.spawn_unit(1, "leal", sealed + Vector2(4.0, 0.0))
 	attacker.order_attack(target)
 	var entered_solid := false
-	step(battle, 6.0)
-	if not is_instance_valid(attacker):
-		failures.append("attacker unexpectedly freed")
-	for i in 30:
+	var moved_into_solid := false
+	var mover: Unit = battle.spawn_unit(1, "leal", sealed + Vector2(0.0, 4.0))
+	mover.order_move(sealed)
+	for i in 60:
 		battle._process(0.1)
 		if is_instance_valid(attacker) and battle.grid.is_solid(Vector2i(floori(attacker.spot.x), floori(attacker.spot.y))):
 			entered_solid = true
+		if is_instance_valid(mover) and battle.grid.is_solid(Vector2i(floori(mover.spot.x), floori(mover.spot.y))):
+			moved_into_solid = true
 	check(is_instance_valid(attacker) and attacker.alive and target.alive, "both units survive behind the wall")
 	check(not entered_solid, "attacker never steps into a solid cell")
 	check(is_instance_valid(attacker) and attacker.spot.distance_to(sealed) > 1.6, "attacker stays outside the sealed cell")
+	check(not moved_into_solid, "unreachable move order never crosses walls")
+	check(is_instance_valid(mover) and mover.order != Unit.Order.MOVE and mover.state != Unit.State.MOVE, "unreachable move order gives up instead of stalling")
+
+	var marcher: Unit = battle.spawn_unit(1, "leal", sealed + Vector2(-18.0, -20.0))
+	var march_target := sealed + Vector2(-30.0, -20.0)
+	marcher.order_move(march_target, true)
+	var victim2: Unit = battle.spawn_unit(2, "amotinado", marcher.spot + Vector2(1.2, 0.0))
+	victim2.take_damage(60.0)
+	step(battle, 4.0)
+	check(not is_instance_valid(victim2) or not victim2.alive, "auto-acquired enemy is killed")
+	check(marcher.order == Unit.Order.ATTACK_MOVE and marcher.state == Unit.State.MOVE, "attack-move resumes after auto combat")
+
+	battle.enemy_camp.take_damage(100000.0)
+	check(battle.finished, "destroying the enemy camp ends the battle")
+	check(battle.hud.is_modal_open(), "victory modal is shown")
+	battle.queue_free()
+	await get_tree().process_frame
+	_test_defeat()
+
+func _test_defeat() -> void:
+	print("integration: defeat condition")
+	var battle := Control.new()
+	battle.set_script(load(BATTLE_SCRIPT))
+	battle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(battle)
+	battle.build({"scenario": Scenarios.skirmish(0), "auto_start": true})
+	battle.set_process(false)
+	battle.player_camp.take_damage(100000.0)
+	check(battle.finished, "losing the player camp ends the battle")
+	check(battle.hud.is_modal_open(), "defeat modal is shown")
 	battle.queue_free()
