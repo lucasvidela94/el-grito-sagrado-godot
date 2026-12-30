@@ -13,14 +13,14 @@ Nada de WebView ni de navegador en tiempo de ejecución: la interfaz, el mapa, l
 | Área | Estado |
 |---|---|
 | Menú principal, Opciones, Créditos, Códice (136 personajes con retrato) | ✅ Nativo |
-| Campaña: 15 misiones con sus fechas, textos, personajes, música y elenco propio | ✅ Nativas como escenarios jugables (5 de conquista, 6 de resistencia, 1 de escape, 3 con guion propio) |
+| Campaña: 15 misiones con sus fechas, textos, personajes, música y elenco propio | ✅ Nativas como escenarios jugables (3 de conquista, 3 de resistencia, 9 con guion propio) |
 | Historia de cada misión: intro con retratos, texto y voces del original; "Saltar historia" | ✅ Nativa (pantalla `story`) |
-| Guion de misión con eventos propios (pasos, objetivos, diálogos, oleadas, actores) | ✅ Motor `MissionScript` + guiones de m01, m02 y m05 |
+| Guion de misión con eventos propios (pasos, objetivos, diálogos, oleadas, actores) | ✅ Motor `MissionScript` + guiones de m01, m02, m04, m05, m07, m08, m10, m11 y m12 |
 | Batalla RTS: mapa procedural, selección, órdenes, recolección, construcción, entrenamiento, combate, oleadas, victoria/derrota, minimapa | ✅ Nativo |
 | Audio: música (12 temas), efectos, voces de las 15 misiones y variantes (1501 clips del original) | ✅ Vía buses `Music` / `SFX` |
 | Progreso de campaña: misiones ganadas guardadas y marcadas en la campaña | ✅ `user://progress.cfg` |
 | Guardado de partida en curso, niebla de guerra, tecnologías, héroes, navegación | ⏳ Pendiente |
-| Guiones propios de cada misión (eventos, mapas históricos, diálogos internos) | ⏳ Pendiente: cada misión corre como escenario de escaramuza con su elenco, textos y arranque reales |
+| Guiones propios en las 6 misiones restantes (m03, mayo, m06, m09, curupayti, caseros) | ⏳ Pendiente: corren como escenarios genéricos de conquista o resistencia con su elenco, textos y arranque reales |
 
 ![Campaña](docs/screenshots/campaign.jpg)
 ![Historia de la misión](docs/screenshots/story.jpg)
@@ -84,7 +84,13 @@ godot/
     mission_scripts.gd           Registro de guiones por misión
     scripts/el_estrecho.gd       Guion de m01: cruz, motín amotinado, invierno, salida al estrecho
     scripts/santa_maria.gd       Guion de m02: hambre, oleada querandí y asedio con flechas de fuego, espera de Garay
-    scripts/san_lorenzo.gd       Guion de m05: columna realista, carga, caída de San Martín, Cabral
+    scripts/tierra_arrasada.gd   Guion de m04: Éxodo jujeño con Belgrano, vanguardia realista en el vado, llegada a Tucumán
+    scripts/san_lorenzo.gd       Guion de m05: columna realista, carga, caída de San Martín, rescate de Cabral
+    scripts/el_cruce.gd          Guion de m07: preparativos en el Plumerillo, cruce de los Andes y Chacabuco
+    scripts/obligado.gd          Guion de m08: baterías, cañoneo y desembarco en la Vuelta de Obligado
+    scripts/la_frontera.gd       Guion de m10: malón, zanja de Alsina, marcha de Roca y mástil en el río Negro
+    scripts/la_fuga.gd           Guion de m11: preparativos de la fuga, balsa del Limay y fortín de la Confluencia
+    scripts/granero_mundo.gd     Guion de m12: chacras y granero, cosecha, escuela y voto secreto
     terrain.gd                   Terreno proyectado (texturas de suelo del original)
     sheet_anim.gd                Animación por láminas + tinte de equipo por shader
     unit.gd, building.gd, resource_node.gd   Entidades tipadas (Unit usa enums State/Order; emiten died/attacked/completed/train_finished/depleted)
@@ -122,7 +128,7 @@ godot/
 
 ```bash
 npm run test:unit    # 25 checks puros, sin assets: rejilla/A*, economía, combate, oleadas (lo que corre CI)
-npm run test:smoke   # 96 checks con assets: contenido (18 escenarios, intros, voces y guardas históricas) + integración de batalla y guiones de m01, m02 y m05
+npm run test:smoke   # 160 checks con assets: contenido (18 escenarios, intros, voces y guardas históricas) + integración de batalla y guiones de 9 misiones
 npm test             # ambos (vía tools/run_tests.sh, con timeout y verificación de log)
 ```
 
@@ -152,7 +158,7 @@ Este repositorio es un port no oficial y no está afiliado al autor original. **
 
 ## Próximos pasos
 
-1. Escribir los guiones de las misiones restantes sobre `MissionScript` (m01, m02 y m05 ya están): m04 éxodo, m07 cruce, m08 Obligado, m10 frontera, m11 escape, m12 voto secreto.
+1. Escribir guiones propios para las 6 misiones que aún usan modos genéricos (m03, mayo, m06, m09, curupayti, caseros); las otras 9 ya tienen guion sobre `MissionScript`.
 2. Tecnologías, héroes, niebla de guerra y guardado de partida en curso; voces de tropa y de historia ya están conectadas.
 3. Reducir la dependencia de las entidades con `BattleScreen` (hoy usan consultas de `battle.registry`/`battle.economy`/`battle.grid` a través de la pantalla).
 4. Preset de exportación a escritorio (Linux/Windows/macOS) y prueba de export real.
@@ -168,3 +174,5 @@ Correcciones salidas del code review: firma de la señal `attacked(attacker, tar
 Siguiente iteración: se extrajeron `SelectionController` (selección por clic/caja, arrastre y órdenes) y `PlacementController` (fantasma, validación y colocación) — `screens/battle/battle.gd` quedó en ~510 líneas — y se completó la migración a señales de `Building.completed`, `Building.train_finished` y `ResourceNode.depleted`.
 
 Última iteración: narrativa completa de las 15 misiones extraída del original (intro, líneas, elenco, música), pantalla nativa de historia con retratos, texto y las voces originales de cada línea, elenco y edificios entrenables por misión tomados de los datos originales, los 19 paquetes de voz convertidos (1501 clips) y progreso de campaña persistente con marca de misión completada.
+
+Guiones de misión: motor `MissionScript` por tick (pasos con objetivo, `exit`/`timeout`, watches, actores, spawn de grupos, win/lose) aplicado a 9 misiones (m01, m02, m04, m05, m07, m08, m10, m11, m12), con HUD de objetivo y diálogos, marcadores dorados de zona y pruebas de integración que recorren victoria y derrota. El code review de Opus 5.6 endureció la base: victoria al cerrar el último paso, una sola transición por tick, caída/rescate de San Lorenzo por evento, helpers compartidos, pruebas aisladas del guardado real y cobertura de todas las rutas de derrota.

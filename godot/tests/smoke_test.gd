@@ -37,6 +37,28 @@ func _wipe_team(battle: BattleScreen, team_id: int) -> void:
 		if is_instance_valid(candidate) and candidate.team == team_id and candidate.alive:
 			candidate.take_damage(100000.0)
 
+func _kill_units(units: Array[Unit]) -> void:
+	for candidate in units:
+		if is_instance_valid(candidate) and candidate.alive:
+			candidate.take_damage(100000.0)
+
+func _teleport(unit: Unit, point: Vector2) -> void:
+	unit.spot = point
+	unit.position = Iso.project(point.x, point.y)
+
+func _place_building(battle: BattleScreen, type_key: String, center: Vector2) -> Building:
+	var def: BuildingDef = GameData.building(type_key)
+	var base_cell := Vector2i(floori(center.x), floori(center.y)) - Vector2i(def.size / 2, def.size / 2)
+	for radius in 14:
+		for dx in range(-radius, radius + 1):
+			for dy in range(-radius, radius + 1):
+				if absi(dx) != radius and absi(dy) != radius:
+					continue
+				var cell := base_cell + Vector2i(dx, dy)
+				if battle.can_place(cell, def.size):
+					return battle.create_building(1, type_key, cell, true)
+	return null
+
 func _ready() -> void:
 	var saved_won: Dictionary = Progress.won.duplicate()
 	Progress.persistence_enabled = false
@@ -104,11 +126,19 @@ func _test_content() -> void:
 	check(Scenarios.campaign_mission(1).mode == "script" and Scenarios.campaign_mission(1).script_id == "m02", "m02 runs the scripted Santa María del Buen Aire mission")
 	check(Scenarios.campaign_mission(2).enemy.units.has("casacaroja"), "m03 enemy fields British redcoats")
 	check(Scenarios.campaign_mission(5).script_id == "m05" and Scenarios.campaign_mission(5).player.units.has("sanmartin"), "m05 is a scripted San Lorenzo mission with San Martín and Cabral")
-	check(Scenarios.campaign_mission(8).enemy.units.has("infante_marina"), "m08 enemy is the Anglo-French marine landing")
+	check(Scenarios.campaign_mission(4).script_id == "m04" and Scenarios.campaign_mission(4).player.units.has("belgrano"), "m04 is the scripted Éxodo with Belgrano")
+	check(Scenarios.campaign_mission(7).script_id == "m07" and Scenarios.campaign_mission(7).player.units.has("sanmartin"), "m07 is the scripted Andes crossing with San Martín")
+	check(Scenarios.campaign_mission(8).script_id == "m08" and Scenarios.campaign_mission(8).player.units.has("mansilla"), "m08 is the scripted Vuelta de Obligado with Mansilla")
+	check(Scenarios.campaign_mission(12).script_id == "m10" and Scenarios.campaign_mission(12).player.units.has("carmen"), "m10 is the scripted frontera with Mamá Carmen")
+	check(Scenarios.campaign_mission(13).script_id == "m11" and Scenarios.campaign_mission(13).player.units.has("moreno"), "m11 is the scripted fuga del Perito with Moreno")
+	check(Scenarios.campaign_mission(14).script_id == "m12" and Scenarios.campaign_mission(14).player.units.has("inmigrante"), "m12 is the scripted granero del mundo")
 	check(Scenarios.campaign_mission(11).enemy.units.has("paraguayo"), "curupayti enemy fields Paraguayan infantry")
-	check(",".join(Scenarios.campaign_mission(12).enemy.units) == "weichafe,weichafe,boleadorc", "m10 enemy fields Salinas Grandes lancers and boleros")
-	check(Scenarios.campaign_mission(13).mode == "reach" and Scenarios.campaign_mission(13).exit_cell == Vector2i(66, 10), "m11 is a reach-the-exit mission")
-	check(",".join(Scenarios.campaign_mission(14).enemy.units) == "gaucho,gaucho", "m12 enemy fields only gauchos")
+	var obrigado_roster: Array[String] = ObligadoScript.new().enemy_roster()
+	check(obrigado_roster.has("infante_marina"), "m08 enemy is the Anglo-French marine landing")
+	var front_roster: Array[String] = LaFronteraScript.new().enemy_roster()
+	check(front_roster.has("weichafe") and front_roster.has("boleadorc"), "m10 enemy fields Salinas Grandes lancers and boleros")
+	var granero_roster: Array[String] = GraneroMundoScript.new().enemy_roster()
+	check(granero_roster.size() == 2 and granero_roster[0] == "gaucho", "m12 enemy fields only gauchos")
 	var m09 := Scenarios.campaign_mission(10)
 	check(m09.enemy.display_name == "El desierto" and m09.enemy.units.is_empty() and m09.enemy.wave_units.is_empty() and m09.enemy.buildings.is_empty(), "m09 has no enemy army or base")
 	var mode_counts := {"destroy": 0, "survive": 0, "reach": 0}
@@ -144,7 +174,7 @@ func _test_content() -> void:
 				for unit_id in roster:
 					if not GameData.has_unit(unit_id):
 						guard_errors.append(sc.id + ":script-unit:" + unit_id)
-	check(mode_counts["destroy"] == 5 and mode_counts["survive"] == 6 and mode_counts["reach"] == 1 and mode_counts["script"] == 3, "mission modes: 5 destroy, 6 survive, 1 reach, 3 script (%s)" % str(mode_counts))
+	check(mode_counts["destroy"] == 3 and mode_counts["survive"] == 3 and mode_counts["reach"] == 0 and mode_counts["script"] == 9, "mission modes: 3 destroy, 3 survive, 9 script (%s)" % str(mode_counts))
 	check(guard_errors.is_empty(), "enemy sides match original team-2 players and mission mode (%s)" % ", ".join(guard_errors.slice(0, 3)))
 
 func _check_scenario(scenario: Scenario, errors: Array[String]) -> void:
@@ -350,6 +380,12 @@ func _test_defeat() -> void:
 	_test_san_lorenzo()
 	_test_el_estrecho()
 	_test_santa_maria()
+	_test_tierra_arrasada()
+	_test_el_cruce()
+	_test_obligado()
+	_test_la_frontera()
+	_test_la_fuga()
+	_test_granero_mundo()
 
 func _test_survival() -> void:
 	print("integration: survival objective")
@@ -374,7 +410,9 @@ func _test_survival() -> void:
 
 func _test_reach() -> void:
 	print("integration: reach objective")
-	var scenario := Scenarios.campaign_mission(13)
+	var scenario := Scenarios.skirmish(0)
+	scenario.mode = "reach"
+	scenario.exit_cell = Vector2i(66, 10)
 	scenario.enemy.wave_units.clear()
 	var battle := Control.new()
 	battle.set_script(load(BATTLE_SCRIPT))
@@ -507,4 +545,197 @@ func _test_santa_maria() -> void:
 	_wipe_team(lost, 1)
 	lost._process(0.05)
 	check(lost.finished and not lost.won and lost.hud.is_modal_open(), "m02 is lost when the defenders are wiped out")
+	lost.queue_free()
+
+func _test_tierra_arrasada() -> void:
+	print("integration: Tierra arrasada mission script")
+	var battle := _new_battle(Scenarios.campaign_mission(4))
+	check(battle.mission_script is TierraArrasadaScript, "m04 loads TierraArrasadaScript")
+	var guard := battle.mission_script as TierraArrasadaScript
+	check(guard.current_step() != null and guard.current_step().id == &"leave", "m04 starts with the caravan loads step")
+	_teleport(guard.belgrano, guard.rally_point + Vector2(0.4, 0.0))
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"leave", "m04 needs food before leaving")
+	battle.economy.add(1, "c", 80.0)
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"vado" and guard.waves.size() == 5, "loading the caravan triggers the royalist vanguard")
+	_kill_units(guard.waves)
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"tucuman", "breaking the vanguard opens the road to Tucumán")
+	_teleport(guard.belgrano, guard.tucuman_point + Vector2(0.3, 0.0))
+	battle._process(0.05)
+	check(battle.finished and battle.won and battle.hud.is_modal_open(), "reaching Tucumán wins m04")
+	battle.queue_free()
+
+	var lost := _new_battle(Scenarios.campaign_mission(4))
+	var lost_guard := lost.mission_script as TierraArrasadaScript
+	lost_guard.belgrano.take_damage(100000.0)
+	lost._process(0.05)
+	check(lost.finished and not lost.won and lost.hud.is_modal_open(), "m04 is lost when Belgrano falls")
+	lost.queue_free()
+
+func _test_el_cruce() -> void:
+	print("integration: El cruce mission script")
+	var battle := _new_battle(Scenarios.campaign_mission(7))
+	check(battle.mission_script is ElCruceScript, "m07 loads ElCruceScript")
+	var guard := battle.mission_script as ElCruceScript
+	check(guard.current_step() != null and guard.current_step().id == &"prepare", "m07 starts with the crossing preparations")
+	var mastil := _place_building(battle, "mastil", battle.player_base + Vector2(-5.0, 4.0))
+	check(mastil != null, "m07 test places the flag mast")
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"prepare", "m07 needs three mules before crossing")
+	battle.spawn_unit(1, "mula", battle.player_base + Vector2(1.0, 5.0))
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"cross", "the mast and three mules start the crossing")
+	_teleport(guard.san_martin, guard.pass_point + Vector2(0.2, 0.0))
+	var escorts: Array[String] = ["ohiggins", "soler", "lasheras"]
+	for i in escorts.size():
+		_teleport(guard.actor(escorts[i]), guard.pass_point + Vector2(0.8 * float(i + 1), 0.4))
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"chacabuco" and guard.enemies.size() == 6, "the column reaching Chile triggers Chacabuco")
+	_kill_units(guard.enemies)
+	battle._process(0.05)
+	check(battle.finished and battle.won and battle.hud.is_modal_open(), "breaking the royalist line wins m07")
+	battle.queue_free()
+
+	var lost := _new_battle(Scenarios.campaign_mission(7))
+	var lost_guard := lost.mission_script as ElCruceScript
+	lost_guard.san_martin.take_damage(100000.0)
+	lost._process(0.05)
+	check(lost.finished and not lost.won and lost.hud.is_modal_open(), "m07 is lost when San Martín falls")
+	lost.queue_free()
+
+func _test_obligado() -> void:
+	print("integration: Vuelta de Obligado mission script")
+	var battle := _new_battle(Scenarios.campaign_mission(8))
+	check(battle.mission_script is ObligadoScript, "m08 loads ObligadoScript")
+	var guard := battle.mission_script as ObligadoScript
+	check(guard.current_step() != null and guard.current_step().id == &"batteries", "m08 starts asking for batteries")
+	for i in 3:
+		_place_building(battle, "bateria", battle.player_base + Vector2(5.0, -5.0 + float(i) * 3.0))
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"barrage" and guard.waves.size() == 4, "three batteries start the barrage with the first landing")
+	_kill_units(guard.waves)
+	step(battle, 12.6, 0.1)
+	check(guard.second_wave_spawned and guard.waves.size() == 9, "the second landing arrives after twelve seconds")
+	_kill_units(guard.waves)
+	step(battle, 16.0, 0.1)
+	check(guard.current_step() != null and guard.current_step().id == &"beach" and guard.waves.size() == 6, "holding the barrage advances to the final beach landing")
+	_kill_units(guard.waves)
+	battle._process(0.05)
+	check(battle.finished and battle.won and battle.hud.is_modal_open(), "clearing the beach wins m08")
+	battle.queue_free()
+
+	var lost := _new_battle(Scenarios.campaign_mission(8))
+	var lost_guard := lost.mission_script as ObligadoScript
+	lost_guard.waves.clear()
+	lost.player_camp.take_damage(100000.0)
+	lost._process(0.05)
+	check(lost.finished and not lost.won and lost.hud.is_modal_open(), "m08 is lost when the camp falls")
+	lost.queue_free()
+
+func _test_la_frontera() -> void:
+	print("integration: La frontera mission script")
+	var battle := _new_battle(Scenarios.campaign_mission(12))
+	check(battle.mission_script is LaFronteraScript, "m10 loads LaFronteraScript")
+	var guard := battle.mission_script as LaFronteraScript
+	check(guard.current_step() != null and guard.current_step().id == &"malon" and guard.waves.size() == 5, "m10 starts with the malón")
+	_kill_units(guard.waves)
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"zanja", "beating the malón advances to the trench")
+	for i in 3:
+		_place_building(battle, "zanja", battle.player_base + Vector2(-7.0, -3.0 + float(i) * 3.0))
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"river" and guard.roca != null and guard.waves.size() == 5, "three trench sections bring Roca and the ambush")
+	_teleport(guard.roca, guard.river_point + Vector2(0.4, 0.0))
+	_kill_units(guard.waves)
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"flag", "reaching the river and clearing the ambush advances to the flag")
+	var mastil := _place_building(battle, "mastil", guard.river_point + Vector2(1.0, 0.5))
+	check(mastil != null, "m10 test plants the mast at the river")
+	battle._process(0.05)
+	check(battle.finished and battle.won and battle.hud.is_modal_open(), "planting the mast at the river wins m10")
+	battle.queue_free()
+
+	var lost := _new_battle(Scenarios.campaign_mission(12))
+	var lost_guard := lost.mission_script as LaFronteraScript
+	_kill_units(lost_guard.waves)
+	lost._process(0.05)
+	for i in 3:
+		_place_building(lost, "zanja", lost.player_base + Vector2(-7.0, -3.0 + float(i) * 3.0))
+	lost._process(0.05)
+	lost_guard.roca.take_damage(100000.0)
+	lost._process(0.05)
+	check(lost.finished and not lost.won and lost.hud.is_modal_open(), "m10 is lost when Roca falls on the march")
+	lost.queue_free()
+
+func _test_la_fuga() -> void:
+	print("integration: La fuga del Perito mission script")
+	var battle := _new_battle(Scenarios.campaign_mission(13))
+	check(battle.mission_script is LaFugaScript, "m11 loads LaFugaScript")
+	check(battle.player_camp == null, "m11 starts without a camp")
+	var guard := battle.mission_script as LaFugaScript
+	check(guard.current_step() != null and guard.current_step().id == &"supplies", "m11 starts preparing the escape")
+	var collected := 0
+	for point in guard.supply_points:
+		_teleport(guard.moreno, point + Vector2(0.3, 0.0))
+		battle._process(0.05)
+		collected += 1
+		if collected < 3:
+			check(guard.current_step() != null and guard.current_step().id == &"supplies", "m11 still needs supplies (%d)" % collected)
+	check(guard.current_step() != null and guard.current_step().id == &"river" and guard.supplies == 3, "collecting the three supplies advances to the river")
+	_teleport(guard.moreno, guard.river_point + Vector2(0.3, 0.0))
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"fortin" and guard.balsa != null, "reaching the river launches the raft")
+	_teleport(guard.balsa, guard.fort_point + Vector2(0.4, 0.0))
+	battle._process(0.05)
+	check(battle.finished and battle.won and battle.hud.is_modal_open(), "the raft reaching the fort wins m11")
+	battle.queue_free()
+
+	var lost := _new_battle(Scenarios.campaign_mission(13))
+	var lost_guard := lost.mission_script as LaFugaScript
+	lost_guard.moreno.take_damage(100000.0)
+	lost._process(0.05)
+	check(lost.finished and not lost.won and lost.hud.is_modal_open(), "m11 is lost when Moreno falls")
+	lost.queue_free()
+
+func _test_granero_mundo() -> void:
+	print("integration: El granero del mundo mission script")
+	var battle := _new_battle(Scenarios.campaign_mission(14))
+	check(battle.mission_script is GraneroMundoScript, "m12 loads GraneroMundoScript")
+	var guard := battle.mission_script as GraneroMundoScript
+	check(guard.current_step() != null and guard.current_step().id == &"sow", "m12 starts with the sowing step")
+	for offset in [Vector2(-6.0, 1.0), Vector2(-6.0, 4.0), Vector2(-9.0, 3.0), Vector2(-2.0, 7.0)]:
+		_place_building(battle, "chacra", battle.player_base + offset)
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"sow", "four farms without a granary do not advance")
+	_place_building(battle, "silo", battle.player_base + Vector2(2.0, 6.0))
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"harvest", "four farms and a silo start the harvest")
+	var before := battle.economy.amount(1, "c")
+	step(battle, 2.0, 0.1)
+	check(battle.economy.amount(1, "c") > before, "the farms produce food during the harvest")
+	battle.economy.add(1, "c", 200.0)
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"school", "enough grain advances to the school step")
+	var escuela := _place_building(battle, "escuela", battle.player_base + Vector2(6.0, -4.0))
+	check(escuela != null, "m12 test builds the school")
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"school", "a school without a committee does not advance")
+	_place_building(battle, "comite", battle.player_base + Vector2(8.0, -1.0))
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"vote" and guard.waves.size() == 2, "the school and committee open the vote and the capangas appear")
+	var voters := 0
+	for unit in battle.registry.units:
+		if is_instance_valid(unit) and unit.alive and unit.team == 1 and unit.is_worker and voters < 4:
+			_teleport(unit, escuela.pos_u() + Vector2(0.3 * float(voters), 0.2))
+			voters += 1
+	battle._process(0.05)
+	check(battle.finished and battle.won and battle.hud.is_modal_open(), "four neighbours at the school win m12")
+	battle.queue_free()
+
+	var lost := _new_battle(Scenarios.campaign_mission(14))
+	lost.player_camp.take_damage(100000.0)
+	lost._process(0.05)
+	check(lost.finished and not lost.won and lost.hud.is_modal_open(), "m12 is lost when the camp is dismantled")
 	lost.queue_free()

@@ -92,8 +92,16 @@ Fuentes históricas e institucionales (búsqueda Exa):
 
 A partir de la revisión de Opus 5.6 se agregó un motor de guiones por pasos (`godot/battle/mission_script.gd`): lista de pasos con objetivo, condición de cierre, timeout y `enter`; *watches* por tick; actores; `spawn_group`; `win`/`lose`. Cuando una misión tiene `script_id`, reemplaza las reglas por defecto (oleadas, cuenta regresiva, campamento). La HUD muestra el objetivo en curso y los diálogos.
 
-Guiones escritos (los tres primeros del bosquejo de la revisión):
+Guiones escritos (9 de 15 misiones; las 6 restantes usan modos genéricos de conquista o resistencia):
 
-- **m05 San Lorenzo** (`san_lorenzo.gd`): 8 granaderos con San Martín y Cabral, sin base ni economía; columna realista de 6 hombres marcha sobre el convento; si llega, se pierde; carga por sorpresa; cuando San Martín cae (45% de vida) hay 30 s para llevar a Cabral hasta él; luego se persigue a la columna; victoria al quebrarla.
-- **m01 El estrecho** (`el_estrecho.gd`): levantar una cruz, repelar el motín de los capitanes amotinados, pasar el invierno con una nueva oleada y salir al oeste hacia el estrecho; los aónikenk nunca son hostiles.
-- **m02 Santa María del Buen Aire** (`santa_maria.gd`): juntar víveres con raciones cortas, repelar la oleada querandí a pie, resistir el asedio con flecheros de fuego y aguantar hasta la refundación de Garay.
+- **m01 El estrecho** (`el_estrecho.gd`): levantar una cruz terminada, repelar el motín de los capitanes amotinados, pasar el invierno con una nueva oleada y salir al oeste hacia el estrecho; los aónikenk nunca son hostiles.
+- **m02 Santa María del Buen Aire** (`santa_maria.gd`): juntar víveres con raciones cortas, repelar la oleada querandí a pie, resistir el asedio con flecheros de fuego y sostener el último ataque hasta la refundación de Garay.
+- **m04 Tierra arrasada** (`tierra_arrasada.gd`): cargar la caravana del Éxodo con Belgrano, abrir el vado del Pasaje contra la vanguardia realista y llegar a Tucumán.
+- **m05 San Lorenzo** (`san_lorenzo.gd`): 8 granaderos con San Martín y Cabral, sin base ni economía; columna realista de 6 hombres marcha desde lejos sobre el convento; si la toma, se pierde; la carga empieza cuando el jugador ordena atacar; a los 2,5 s de combate San Martín cae herido y hay 30 s para llevar a Cabral hasta él; luego se persigue a la columna y se gana al quebrarla.
+- **m07 El cruce** (`el_cruce.gd`): preparar el Ejército de los Andes con bandera y mulas, cruzar la cordillera hasta la marca de Chile y vencer a Maroto en Chacabuco, protegiendo a San Martín y O'Higgins.
+- **m08 Cadenas en el Paraná** (`obligado.gd`): montar tres baterías frente al río, aguantar el cañoneo con dos oleadas de infantería de marina y rechazar el desembarco final en la playa.
+- **m10 La frontera** (`la_frontera.gd`): frenar el malón en el fortín, cavar tres tramos de la zanja de Alsina, marchar con Roca hasta el río Negro y plantar el mástil de la bandera.
+- **m11 La fuga del Perito** (`la_fuga.gd`): juntar cinchas, palos y la lata para la balsa, llegar al Limay y bajar el río hasta el fortín de la Confluencia, sin que caiga Moreno.
+- **m12 El granero del mundo** (`granero_mundo.gd`): sembrar cuatro chacras y un granero, cosechar trigo, levantar escuela y comité y llevar a los vecinos a votar antes de que los capangas desalojen la colonia.
+
+El code review posterior de Opus 5.6 sobre el motor y los tres primeros guiones corrigió: caída de San Martín por evento y rescate bloqueante en m05, distancia inicial de la columna y convento marcado, cruz terminada en m01, victoria al cerrar el último paso, transiciones únicas por tick, rutas de derrota probadas, guardado real aislado en tests y rosters de guion verificados contra `players[].team`.

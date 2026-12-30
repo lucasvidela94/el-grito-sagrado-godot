@@ -160,6 +160,40 @@ func wave_cleared(wave_units: Array[Unit]) -> bool:
 func players_wiped() -> bool:
 	return alive_units(1).is_empty()
 
+func add_beacon(point: Vector2, color: Color = Style.GOLD) -> Sprite2D:
+	return battle.add_beacon(point, color)
+
+func has_building(team_id: int, type_key: String, complete_only: bool = true) -> bool:
+	return building_count(team_id, type_key, complete_only) > 0
+
+func building_count(team_id: int, type_key: String, complete_only: bool = true) -> int:
+	var total := 0
+	for building in battle.registry.buildings:
+		if not is_instance_valid(building) or not building.alive or building.team != team_id:
+			continue
+		if building.type_key != type_key:
+			continue
+		if complete_only and not building.complete:
+			continue
+		total += 1
+	return total
+
+func units_in(team_id: int, point: Vector2, radius: float) -> Array[Unit]:
+	var out: Array[Unit] = []
+	for unit in battle.registry.units:
+		if is_instance_valid(unit) and unit.alive and unit.team == team_id and unit.spot.distance_to(point) <= radius:
+			out.append(unit)
+	return out
+
+func actor(type_key: String) -> Unit:
+	for unit in battle.registry.units:
+		if is_instance_valid(unit) and unit.alive and unit.team == 1 and unit.type_key == type_key:
+			return unit
+	return null
+
+func is_alive(unit: Unit) -> bool:
+	return unit != null and is_instance_valid(unit) and unit.alive
+
 func enemy_roster() -> Array[String]:
 	return []
 
