@@ -21,8 +21,10 @@ const MISSION_PLANS := {
 		"enemy_units": ["realista", "realistab", "realistac"], "wave_units": ["realista", "realistab"]},
 	"m04": {"mode": "survive", "duration": 150.0, "objective": "Cumplí el Éxodo: llevá a Jujuy a salvo y resistí hasta Tucumán.",
 		"enemy_units": ["realista", "realista", "realistac"], "wave_units": ["realista", "realistab", "realistac"]},
-	"m05": {"mode": "survive", "duration": 90.0, "objective": "La escuadrilla realista desembarca en San Lorenzo: frenala antes de que tome el convento.",
-		"enemy_units": ["realistab", "realista", "realista"], "wave_units": ["realistab", "realistac", "realista"]},
+	"m05": {"mode": "script", "script": "m05", "enemy_empty": true,
+		"objective": "Esperá el desembarco realista frente al convento.",
+		"player_units": ["sanmartin", "cabral", "granadero", "granadero", "granadero", "granadero", "granadero", "granadero"],
+		"player_buildings": [], "player_build": [], "player_trains": {}},
 	"m06": {"mode": "survive", "duration": 150.0, "objective": "Mantené la guerra gaucha: resistí el avance realista en Salta.",
 		"enemy_units": ["realista", "realistab", "realistac"], "wave_units": ["realista", "realistac"]},
 	"m07": {"mode": "destroy", "objective": "CruzÁ los Andes y tomá el campamento realista en Chacabuco.",
@@ -123,6 +125,22 @@ static func _apply_plan(scenario: Scenario, id: String, narrative: Dictionary) -
 	if plan.has("exit_cell"):
 		var exit_pair: Array = plan["exit_cell"]
 		scenario.exit_cell = Vector2i(int(exit_pair[0]), int(exit_pair[1]))
+	if plan.has("script"):
+		scenario.script_id = str(plan["script"])
+	if plan.has("player_units"):
+		scenario.player.units.clear()
+		for unit_id in plan["player_units"]:
+			scenario.player.units.append(str(unit_id))
+	if plan.has("player_buildings"):
+		scenario.player.buildings.clear()
+		for building_id in plan["player_buildings"]:
+			scenario.player.buildings.append(str(building_id))
+	if plan.has("player_build"):
+		scenario.player.build.clear()
+		for building_id in plan["player_build"]:
+			scenario.player.build.append(str(building_id))
+	if plan.has("player_trains"):
+		scenario.player.trains = plan["player_trains"]
 	if plan.has("enemy_name"):
 		scenario.enemy.display_name = str(plan["enemy_name"])
 	if bool(plan.get("enemy_empty", false)):

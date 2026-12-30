@@ -12,6 +12,11 @@ var modal_layer: Control
 var banner: Label
 var title_label: Label
 var timer_label: Label
+var objective_label: Label
+var dialogue_panel: PanelContainer
+var dialogue_name: Label
+var dialogue_text: Label
+var dialogue_time := 0.0
 var pop_label: Label
 var resource_labels: Dictionary = {}
 var selection_name: Label
@@ -36,6 +41,8 @@ func setup(owner_battle: BattleScreen, scenario_data: Scenario) -> void:
 	_build_bottom_bar()
 	_build_minimap()
 	_build_banner()
+	_build_objective()
+	_build_dialogue()
 	modal_layer = Control.new()
 	modal_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -134,7 +141,53 @@ func _build_banner() -> void:
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(banner)
 
+func _build_objective() -> void:
+	objective_label = Style.label("", 20, Style.CREAM, "italic", HORIZONTAL_ALIGNMENT_CENTER)
+	objective_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	objective_label.offset_top = 50
+	objective_label.offset_bottom = 78
+	objective_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	objective_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	objective_label.add_theme_constant_override("shadow_offset_x", 1)
+	objective_label.add_theme_constant_override("shadow_offset_y", 2)
+	objective_label.visible = false
+	root.add_child(objective_label)
+
+func _build_dialogue() -> void:
+	dialogue_panel = PanelContainer.new()
+	dialogue_panel.add_theme_stylebox_override("panel", Style.box(Color(0.06, 0.03, 0.02, 0.92), Style.GOLD, 2, 8, 18, 10))
+	dialogue_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	dialogue_panel.offset_left = -360
+	dialogue_panel.offset_right = 360
+	dialogue_panel.offset_top = -184
+	dialogue_panel.offset_bottom = -110
+	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dialogue_panel.visible = false
+	root.add_child(dialogue_panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dialogue_panel.add_child(box)
+	dialogue_name = Style.label("", 20, Style.GOLD, "bold")
+	box.add_child(dialogue_name)
+	dialogue_text = Style.wrapped("", 21, Style.CREAM, "italic")
+	box.add_child(dialogue_text)
+
+func set_objective(text: String) -> void:
+	objective_label.text = text
+	objective_label.visible = text != ""
+
+func show_dialogue(speaker: String, text: String, seconds: float = 4.5) -> void:
+	dialogue_name.text = speaker
+	dialogue_text.text = "«%s»" % text
+	dialogue_time = seconds
+	dialogue_panel.visible = true
+
 func refresh(delta: float) -> void:
+	if dialogue_time > 0.0:
+		dialogue_time -= delta
+		if dialogue_time <= 0.0 and dialogue_panel != null:
+			dialogue_panel.visible = false
 	var resources: Dictionary = battle.economy.wallet(1)
 	for key in resource_labels.keys():
 		var res_label: Label = resource_labels[key]

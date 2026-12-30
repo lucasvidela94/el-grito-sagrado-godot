@@ -36,6 +36,7 @@ var difficulty_name := ""
 var mode := "destroy"
 var duration := 0.0
 var exit_cell := Vector2i(-1, -1)
+var script_id := ""
 var player := Side.new()
 var enemy := Side.new()
 

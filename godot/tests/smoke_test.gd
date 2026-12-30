@@ -83,7 +83,7 @@ func _test_content() -> void:
 	check(first.mode == "survive" and is_equal_approx(first.duration, 150.0), "m01 is a 150s survival scenario")
 	check(",".join(first.enemy.units) == "amotinado,amotinado,amotinado", "m01 enemy is only the mutineers")
 	check(Scenarios.campaign_mission(2).enemy.units.has("casacaroja"), "m03 enemy fields British redcoats")
-	check(Scenarios.campaign_mission(5).enemy.units.has("realistab") and not Scenarios.campaign_mission(5).enemy.units.has("infante_marina"), "m05 enemy is the royalist landing party")
+	check(Scenarios.campaign_mission(5).script_id == "m05" and Scenarios.campaign_mission(5).player.units.has("sanmartin"), "m05 is a scripted San Lorenzo mission with San Martín and Cabral")
 	check(Scenarios.campaign_mission(8).enemy.units.has("infante_marina"), "m08 enemy is the Anglo-French marine landing")
 	check(Scenarios.campaign_mission(11).enemy.units.has("paraguayo"), "curupayti enemy fields Paraguayan infantry")
 	check(",".join(Scenarios.campaign_mission(12).enemy.units) == "weichafe,weichafe,boleadorc", "m10 enemy fields Salinas Grandes lancers and boleros")
@@ -107,13 +107,13 @@ func _test_content() -> void:
 		else:
 			if not team2_names.has(sc.enemy.display_name):
 				guard_errors.append(sc.id + ":name:" + sc.enemy.display_name)
-			if sc.enemy.units.is_empty() and sc.enemy.wave_units.is_empty():
+			if sc.enemy.units.is_empty() and sc.enemy.wave_units.is_empty() and sc.script_id == "":
 				guard_errors.append(sc.id + ":no-enemy-troops")
 		if sc.mode == "destroy" and not sc.enemy.buildings.has("campamento"):
 			guard_errors.append(sc.id + ":no-enemy-camp")
 		if sc.mode != "destroy" and not sc.enemy.buildings.is_empty():
 			guard_errors.append(sc.id + ":enemy-base-in-non-destroy")
-	check(mode_counts["destroy"] == 5 and mode_counts["survive"] == 9 and mode_counts["reach"] == 1, "mission modes: 5 destroy, 9 survive, 1 reach (%s)" % str(mode_counts))
+	check(mode_counts["destroy"] == 5 and mode_counts["survive"] == 8 and mode_counts["reach"] == 1 and mode_counts["script"] == 1, "mission modes: 5 destroy, 8 survive, 1 reach, 1 script (%s)" % str(mode_counts))
 	check(guard_errors.is_empty(), "enemy sides match original team-2 players and mission mode (%s)" % ", ".join(guard_errors.slice(0, 3)))
 
 func _check_scenario(scenario: Scenario, errors: Array[String]) -> void:
@@ -318,6 +318,7 @@ func _test_defeat() -> void:
 	check(battle.hud.is_modal_open(), "defeat modal is shown")
 	battle.queue_free()
 	_test_survival()
+	_test_san_lorenzo()
 
 func _test_survival() -> void:
 	print("integration: survival objective")
@@ -355,4 +356,37 @@ func _test_reach() -> void:
 	battle._process(0.05)
 	check(battle.finished and battle.hud.is_modal_open(), "reaching the exit mark wins the mission")
 	runner.queue_free()
+	battle.queue_free()
+
+func _test_san_lorenzo() -> void:
+	print("integration: San Lorenzo mission script")
+	var battle := Control.new()
+	battle.set_script(load(BATTLE_SCRIPT))
+	battle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(battle)
+	battle.build({"scenario": Scenarios.campaign_mission(5), "auto_start": true})
+	battle.set_process(false)
+	check(battle.mission_script is SanLorenzoScript, "m05 loads SanLorenzoScript")
+	check(player_unit_count(battle) == 8 and battle.player_camp == null, "m05 starts with 8 granaderos and no base")
+	var guard := battle.mission_script as SanLorenzoScript
+	check(guard.enemies.size() == 6, "m05 spawns a six-man royalist column")
+	check(guard.current_step() != null and guard.current_step().id == &"wait", "m05 starts waiting for the landing")
+	step(battle, 0.2)
+	check(guard.current_step() != null and guard.current_step().id == &"charge", "m05 moves to the charge when the column closes in")
+	guard.cabral.spot = guard.san_martin.spot + Vector2(7.0, 0.0)
+	guard.cabral.position = Iso.project(guard.cabral.spot.x, guard.cabral.spot.y)
+	guard.san_martin.hp = guard.san_martin.max_hp * 0.3
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"rescue", "a wounded San Martín triggers the rescue step")
+	step(battle, 0.35)
+	check(guard.current_step() != null and guard.current_step().id == &"rescue", "rescue stays open while Cabral is away")
+	guard.cabral.spot = guard.san_martin.spot + Vector2(0.5, 0.0)
+	guard.cabral.position = Iso.project(guard.cabral.spot.x, guard.cabral.spot.y)
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"pursue" and is_equal_approx(guard.san_martin.hp, guard.san_martin.max_hp), "Cabral reaches San Martín and the charge resumes")
+	for enemy in guard.enemies:
+		if is_instance_valid(enemy) and enemy.alive:
+			enemy.take_damage(100000.0)
+	battle._process(0.05)
+	check(battle.finished and battle.hud.is_modal_open(), "m05 ends with victory when the column breaks")
 	battle.queue_free()

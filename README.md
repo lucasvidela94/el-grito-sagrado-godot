@@ -15,6 +15,7 @@ Nada de WebView ni de navegador en tiempo de ejecución: la interfaz, el mapa, l
 | Menú principal, Opciones, Créditos, Códice (136 personajes con retrato) | ✅ Nativo |
 | Campaña: 15 misiones con sus fechas, textos, personajes, música y elenco propio | ✅ Nativas como escenarios jugables (5 de conquista, 9 de resistencia, 1 de escape) |
 | Historia de cada misión: intro con retratos, texto y voces del original; "Saltar historia" | ✅ Nativa (pantalla `story`) |
+| Guion de misión con eventos propios (pasos, objetivos, diálogos, oleadas, actores) | ✅ Motor `MissionScript` + m05 San Lorenzo |
 | Batalla RTS: mapa procedural, selección, órdenes, recolección, construcción, entrenamiento, combate, oleadas, victoria/derrota, minimapa | ✅ Nativo |
 | Audio: música (12 temas), efectos, voces de las 15 misiones y variantes (1501 clips del original) | ✅ Vía buses `Music` / `SFX` |
 | Progreso de campaña: misiones ganadas guardadas y marcadas en la campaña | ✅ `user://progress.cfg` |
@@ -79,6 +80,9 @@ godot/
     map_generator.gd             Poblado determinista del mapa (bases, recursos, unidades iniciales)
     selection_controller.gd      Selección (clic, caja, edificio), arrastre y órdenes contextuales
     placement_controller.gd      Fantasma de construcción, validación de huella y colocación
+    mission_script.gd            MissionScript: pasos con objetivo, watches, actores, spawn de grupos, win/lose
+    mission_scripts.gd           Registro de guiones por misión
+    scripts/san_lorenzo.gd       Guion de m05 (San Lorenzo): columna realista, carga, caída de San Martín, Cabral
     terrain.gd                   Terreno proyectado (texturas de suelo del original)
     sheet_anim.gd                Animación por láminas + tinte de equipo por shader
     unit.gd, building.gd, resource_node.gd   Entidades tipadas (Unit usa enums State/Order; emiten died/attacked/completed/train_finished/depleted)
@@ -116,7 +120,7 @@ godot/
 
 ```bash
 npm run test:unit    # 25 checks puros, sin assets: rejilla/A*, economía, combate, oleadas (lo que corre CI)
-npm run test:smoke   # 74 checks con assets: contenido (18 escenarios, intros, voces y guardas históricas) + integración de batalla
+npm run test:smoke   # 83 checks con assets: contenido (18 escenarios, intros, voces y guardas históricas) + integración de batalla y guion de San Lorenzo
 npm test             # ambos (vía tools/run_tests.sh, con timeout y verificación de log)
 ```
 
@@ -146,7 +150,7 @@ Este repositorio es un port no oficial y no está afiliado al autor original. **
 
 ## Próximos pasos
 
-1. Portar los guiones propios de las misiones (eventos, mapas históricos, objetivos y diálogos internos) sobre el motor de escenarios actual; ver `docs/research/historical-audit.md`.
+1. Escribir los guiones de las misiones restantes sobre `MissionScript` (m05 San Lorenzo ya está): m01 motín/invierno/estrecho, m02 hambre y ataque querandí, m04 éxodo, etc.
 2. Tecnologías, héroes, niebla de guerra y guardado de partida en curso; voces de tropa y de historia ya están conectadas.
 3. Reducir la dependencia de las entidades con `BattleScreen` (hoy usan consultas de `battle.registry`/`battle.economy`/`battle.grid` a través de la pantalla).
 4. Preset de exportación a escritorio (Linux/Windows/macOS) y prueba de export real.

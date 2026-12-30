@@ -87,3 +87,9 @@ Fuentes históricas e institucionales (búsqueda Exa):
 - SEDICI (UNLP), revista con la cronología del cautiverio de Moreno: https://sedici.unlp.edu.ar/bitstream/handle/10915/47573/Revista_completa.pdf?sequence=1
 - Encyclopedia.com, «Curupayty, Battle of»: https://www.encyclopedia.com/humanities/encyclopedias-almanacs-transcripts-and-maps/curupayty-battle
 - Honorable Cámara de Diputados, proyecto por el 150.º aniversario del desembarco galés (28 de julio de 1865): https://www.diputados.gob.ar/comisiones/permanentes/cpydhumano/proyecto.html?exp=3237-D-2015
+
+## Guion de misión (`MissionScript`)
+
+A partir de la revisión de Opus 5.6 se agregó un motor de guiones por pasos (`godot/battle/mission_script.gd`): lista de pasos con objetivo, condición de cierre, timeout y `enter`; *watches* por tick; actores; `spawn_group`; `win`/`lose`. Cuando una misión tiene `script_id`, reemplaza las reglas por defecto (oleadas, cuenta regresiva, campamento). La HUD muestra el objetivo en curso y los diálogos.
+
+Primer guion: **m05 San Lorenzo** (`godot/battle/scripts/san_lorenzo.gd`), según el bosquejo de la revisión: 8 granaderos con San Martín y Cabral, sin base ni economía; una columna realista de 6 hombres marcha sobre el convento; si llega, se pierde; carga por sorpresa; cuando San Martín cae (45% de vida) hay 30 s para llevar a Cabral hasta él; luego se persigue a la columna; victoria al quebrarla. Diálogos y objetivo propios.

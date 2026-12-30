@@ -45,6 +45,8 @@ var finished := false
 var elapsed := 0.0
 var countdown := 0.0
 var exit_spot := Vector2(-1.0, -1.0)
+var mission_script: MissionScript = null
+var end_text_override := ""
 var stats := {"kills": 0, "losses": 0, "built": 0}
 var rng := RandomNumberGenerator.new()
 var _biome := "pampa"
@@ -84,6 +86,11 @@ func build(args: Dictionary) -> void:
 	hud.setup(self, scenario)
 	waves.configure(scenario.enemy)
 	MapGenerator.new(self, scenario).populate(scenario)
+	if scenario.script_id != "":
+		mission_script = MissionScripts.create(scenario.script_id)
+		if mission_script != null:
+			mission_script.setup(self)
+			mission_script.build()
 	if scenario.mode == "reach":
 		_setup_exit_beacon()
 	camera.configure(float(map_size), Iso.project(player_base.x, player_base.y))
@@ -139,6 +146,8 @@ func _begin() -> void:
 	Audio.play_music(scenario.music)
 	Audio.sfx("objetivo", 0.7)
 	hud.show_banner(scenario.objective, 3.2)
+	if mission_script != null:
+		mission_script.start()
 
 func is_solid(cell: Vector2i) -> bool:
 	return grid.is_solid(cell)
@@ -292,6 +301,8 @@ func on_building_died(building: Building) -> void:
 	registry.remove_building(building)
 	selection.forget_building(building)
 	Audio.sfx("derrumbe", 0.6)
+	if mission_script != null:
+		return
 	if building == enemy_camp and scenario.mode == "destroy":
 		_finish(true)
 	elif building == player_camp:
@@ -376,7 +387,7 @@ func _finish(win: bool) -> void:
 		Progress.mark_won(scenario.id)
 	Audio.play_music("triunfo" if win else "derrota")
 	Audio.sfx("victoria" if win else "derrumbe", 0.8)
-	var text := scenario.victory_text if win else scenario.defeat_text
+	var text := end_text_override if end_text_override != "" else (scenario.victory_text if win else scenario.defeat_text)
 	var minutes := int(elapsed) / 60
 	var seconds := int(elapsed) % 60
 	var rows: Array = [
@@ -394,6 +405,13 @@ func _finish(win: bool) -> void:
 		else:
 			Navigator.go("battle", {"scenario": Scenarios.skirmish(scenario.difficulty)})
 	hud.show_result(win, text, {"rows": rows}, primary_label, on_primary, func() -> void: Navigator.go("main_menu"))
+
+func finish(win: bool, text: String = "") -> void:
+	if finished:
+		return
+	if text != "":
+		end_text_override = text
+	_finish(win)
 
 func toggle_pause() -> void:
 	if not running or finished:
@@ -522,17 +540,20 @@ func _process(delta: float) -> void:
 		registry.tick_dying(delta)
 		_separate_units(delta)
 		registry.tick_buildings(delta)
-		if waves.advance(delta):
-			_spawn_wave()
-		if scenario.mode == "survive":
-			countdown = maxf(0.0, countdown - delta)
-			if countdown <= 0.0:
-				_finish(true)
-		elif scenario.mode == "reach" and exit_spot.x >= 0.0:
-			for unit in registry.units:
-				if is_instance_valid(unit) and unit.alive and unit.team == 1 and unit.spot.distance_to(exit_spot) <= 1.4:
+		if mission_script != null:
+			mission_script.tick(delta)
+		else:
+			if waves.advance(delta):
+				_spawn_wave()
+			if scenario.mode == "survive":
+				countdown = maxf(0.0, countdown - delta)
+				if countdown <= 0.0:
 					_finish(true)
-					break
+			elif scenario.mode == "reach" and exit_spot.x >= 0.0:
+				for unit in registry.units:
+					if is_instance_valid(unit) and unit.alive and unit.team == 1 and unit.spot.distance_to(exit_spot) <= 1.4:
+						_finish(true)
+						break
 		if placement.active():
 			placement.update_ghost()
 	if hud != null:

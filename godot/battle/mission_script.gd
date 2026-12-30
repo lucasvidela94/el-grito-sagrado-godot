@@ -1,0 +1,141 @@
+class_name MissionScript
+extends RefCounted
+
+class Step extends RefCounted:
+	var id: StringName
+	var objective := ""
+	var enter: Callable = Callable()
+	var done: Callable = Callable()
+	var timeout := 0.0
+	var on_timeout: Callable = Callable()
+
+var battle: BattleScreen
+var steps: Array[Step] = []
+var watches: Array[Dictionary] = []
+var actors: Dictionary = {}
+var index := -1
+var step_time := 0.0
+var elapsed := 0.0
+var started := false
+var finished := false
+
+func setup(owner_battle: BattleScreen) -> void:
+	battle = owner_battle
+
+func build() -> void:
+	pass
+
+func start() -> void:
+	started = true
+	_enter_next()
+
+func tick(delta: float) -> void:
+	if not started or finished:
+		return
+	elapsed += delta
+	for watch in watches:
+		if bool(watch.get("fired", false)) and bool(watch.get("once", true)):
+			continue
+		var when: Callable = watch["when"]
+		if not when.is_valid() or not bool(when.call()):
+			continue
+		watch["fired"] = true
+		var action: Callable = watch["action"]
+		if action.is_valid():
+			action.call()
+		if finished:
+			return
+	if index < 0 or index >= steps.size():
+		return
+	var step: Step = steps[index]
+	step_time += delta
+	if step.done.is_valid() and bool(step.done.call()):
+		_enter_next()
+		return
+	if step.timeout > 0.0 and step_time >= step.timeout:
+		step_time = 0.0
+		if step.on_timeout.is_valid():
+			step.on_timeout.call()
+		else:
+			lose("Se terminó el tiempo.")
+
+func add_step(id: StringName, objective: String, enter: Callable = Callable(), done: Callable = Callable(), timeout: float = 0.0, on_timeout: Callable = Callable()) -> void:
+	var step := Step.new()
+	step.id = id
+	step.objective = objective
+	step.enter = enter
+	step.done = done
+	step.timeout = timeout
+	step.on_timeout = on_timeout
+	steps.append(step)
+
+func watch(when: Callable, action: Callable, once: bool = true) -> void:
+	watches.append({"when": when, "action": action, "once": once, "fired": false})
+
+func current_step() -> Step:
+	if index >= 0 and index < steps.size():
+		return steps[index]
+	return null
+
+func step_index(id: StringName) -> int:
+	for i in steps.size():
+		if steps[i].id == id:
+			return i
+	return -1
+
+func go_to(id: StringName) -> void:
+	var target := step_index(id)
+	if target < 0:
+		return
+	index = target - 1
+	_enter_next()
+
+func _enter_next() -> void:
+	index += 1
+	step_time = 0.0
+	if index < 0 or index >= steps.size():
+		return
+	var step: Step = steps[index]
+	battle.hud.set_objective(step.objective)
+	if step.enter.is_valid():
+		step.enter.call()
+
+func say(speaker: String, text: String, seconds: float = 4.5) -> void:
+	battle.hud.show_dialogue(speaker, text, seconds)
+
+func spawn_group(team_id: int, unit_types: Array, point: Vector2, spread: float = 2.2) -> Array[Unit]:
+	var spawned: Array[Unit] = []
+	var count := unit_types.size()
+	for i in count:
+		var angle := TAU * float(i) / float(maxi(1, count))
+		var offset := Vector2(cos(angle), sin(angle)) * (spread if count > 1 else 0.0)
+		var target := point + offset
+		var cell: Vector2i = battle.grid.nearest_open(Vector2i(floori(target.x), floori(target.y)), 8)
+		var spot := Vector2(cell.x + 0.5, cell.y + 0.5) if cell.x >= 0 else point
+		spawned.append(battle.spawn_unit(team_id, str(unit_types[i]), spot))
+	return spawned
+
+func alive_units(team_id: int) -> Array[Unit]:
+	var out: Array[Unit] = []
+	for unit in battle.registry.units:
+		if is_instance_valid(unit) and unit.alive and unit.team == team_id:
+			out.append(unit)
+	return out
+
+func reached(team_id: int, point: Vector2, radius: float) -> bool:
+	for unit in battle.registry.units:
+		if is_instance_valid(unit) and unit.alive and unit.team == team_id and unit.spot.distance_to(point) <= radius:
+			return true
+	return false
+
+func win(text: String = "") -> void:
+	if finished:
+		return
+	finished = true
+	battle.finish(true, text)
+
+func lose(text: String = "") -> void:
+	if finished:
+		return
+	finished = true
+	battle.finish(false, text)
