@@ -63,7 +63,7 @@ func _build_header() -> void:
 	header.add_theme_constant_override("separation", 16)
 	add_child(header)
 	var back := Style.button("← Campaña", "wood", 18)
-	back.pressed.connect(func() -> void: Navigator.go("campaign"))
+	back.pressed.connect(_go_campaign)
 	header.add_child(back)
 	var title := Style.title(scenario.title, 32)
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -145,6 +145,7 @@ func _image_path(line: Dictionary) -> String:
 	return "res://generated/assets/scenes/fogon.jpg"
 
 func _show_line(index: int) -> void:
+	Audio.stop_voice(self)
 	_index = clampi(index, 0, _lines.size() - 1)
 	var line: Dictionary = _lines[_index]
 	_backdrop.texture = load(_image_path(line))
@@ -163,17 +164,31 @@ func _show_line(index: int) -> void:
 		dot.color = Style.GOLD if i == _index else Color(0.55, 0.45, 0.35, 0.55)
 	var voice := str(line.get("voice", ""))
 	if voice != "" and GameData.clips.has(scenario.id) and GameData.clips[scenario.id].has(voice):
-		Audio.play_clip(scenario.id, voice, 0.95)
+		Audio.play_voice(scenario.id, voice, 0.95, self)
 
 func _advance() -> void:
+	if Navigator.busy:
+		return
 	if _index >= _lines.size() - 1:
 		_go_battle()
 	else:
 		_show_line(_index + 1)
 
 func _go_battle() -> void:
+	if Navigator.busy:
+		return
+	Audio.stop_voice(self)
 	Audio.sfx("objetivo", 0.5)
 	Navigator.go("battle", {"scenario": scenario, "auto_start": true})
+
+func _go_campaign() -> void:
+	if Navigator.busy:
+		return
+	Audio.stop_voice(self)
+	Navigator.go("campaign")
+
+func _exit_tree() -> void:
+	Audio.stop_voice(self)
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
@@ -182,4 +197,4 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key.keycode == KEY_SPACE or key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
 		_advance()
 	elif key.keycode == KEY_ESCAPE:
-		Navigator.go("campaign")
+		_go_campaign()

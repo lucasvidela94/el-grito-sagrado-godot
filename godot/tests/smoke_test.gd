@@ -63,6 +63,7 @@ func _ready() -> void:
 	var saved_won: Dictionary = Progress.won.duplicate()
 	Progress.persistence_enabled = false
 	_test_content()
+	_test_story_narrator()
 	_test_battle()
 	await _test_walled_target()
 	print("smoke: result")
@@ -1163,3 +1164,24 @@ func _test_real_routes() -> void:
 		frames += 1
 	check(m07.finished and m07.won and s07.current_step() == null, "m07 real combat with normal orders wins without teleports or forced kills")
 	m07.queue_free()
+
+func _test_story_narrator() -> void:
+	print("integration: story narrator voice")
+	Audio.stop_voice()
+	var story := load("res://screens/story/story.tscn").instantiate() as Control
+	add_child(story)
+	story.build({"scenario": Scenarios.campaign_mission(0)})
+	check(Audio.current_voice == "m01_i1", "story starts the first narrator voice")
+	story._advance()
+	check(Audio.current_voice == "m01_i2", "going to the next vignette cuts the voice and starts the new narration")
+	Navigator.busy = true
+	story._go_campaign()
+	check(Audio.current_voice == "m01_i2", "a rejected navigation during a transition does not cut the narrator")
+	Navigator.busy = false
+	story._go_campaign()
+	check(Audio.current_voice == "", "going back to the campaign cuts the narrator")
+	story._show_line(0)
+	check(Audio.current_voice == "m01_i1", "story restarts the narration on the current vignette")
+	story._go_battle()
+	check(Audio.current_voice == "", "skipping the story cuts the narrator")
+	story.queue_free()

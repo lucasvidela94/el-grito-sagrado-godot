@@ -7,6 +7,9 @@ const CLIP_DIR := "res://generated/audio_clips/"
 var music_volume := 0.5
 var sfx_volume := 0.7
 var _music_player: AudioStreamPlayer
+var _voice_player: AudioStreamPlayer
+var current_voice := ""
+var _voice_owner_id := 0
 var _music_cache: Dictionary = {}
 var _clip_cache: Dictionary = {}
 var _sfx_pool: Array[AudioStreamPlayer] = []
@@ -21,6 +24,9 @@ func _ready() -> void:
 	_music_player = AudioStreamPlayer.new()
 	_music_player.bus = MUSIC_BUS
 	add_child(_music_player)
+	_voice_player = AudioStreamPlayer.new()
+	_voice_player.bus = SFX_BUS
+	add_child(_voice_player)
 	for i in 8:
 		var player := AudioStreamPlayer.new()
 		player.bus = SFX_BUS
@@ -78,11 +84,11 @@ func stop_music() -> void:
 func sfx(clip: String, volume: float = 1.0, pitch: float = 1.0) -> void:
 	play_clip("efectos", clip, volume, pitch)
 
-func play_clip(pack: String, clip: String, volume: float = 1.0, pitch: float = 1.0) -> void:
+func _clip_stream(pack: String, clip: String) -> AudioStream:
 	var pack_clips: Dictionary = GameData.clips.get(pack, {})
 	var entry: Variant = pack_clips.get(clip)
 	if entry == null:
-		return
+		return null
 	var names: Array = entry if entry is Array else [entry]
 	var file_name := str(names[_rng.randi() % names.size()])
 	var cache_key := "%s/%s" % [pack, file_name]
@@ -90,14 +96,45 @@ func play_clip(pack: String, clip: String, volume: float = 1.0, pitch: float = 1
 	if stream == null:
 		var path := "%s%s/%s" % [CLIP_DIR, pack, file_name]
 		if not ResourceLoader.exists(path):
-			return
+			return null
 		stream = load(path)
 		if stream == null:
-			return
+			return null
 		_clip_cache[cache_key] = stream
+	return stream
+
+func play_clip(pack: String, clip: String, volume: float = 1.0, pitch: float = 1.0) -> void:
+	var stream := _clip_stream(pack, clip)
+	if stream == null:
+		return
 	var player: AudioStreamPlayer = _sfx_pool[_sfx_index]
 	_sfx_index = (_sfx_index + 1) % _sfx_pool.size()
 	player.stream = stream
 	player.volume_db = linear_to_db(maxf(0.0001, volume))
 	player.pitch_scale = pitch
 	player.play()
+
+func play_voice(pack: String, clip: String, volume: float = 1.0, owner: Object = null) -> void:
+	stop_voice()
+	var stream := _clip_stream(pack, clip)
+	if stream == null:
+		return
+	current_voice = clip
+	_voice_owner_id = owner.get_instance_id() if owner != null else 0
+	_voice_player.stream = stream
+	_voice_player.volume_db = linear_to_db(maxf(0.0001, volume))
+	_voice_player.pitch_scale = 1.0
+	_voice_player.play()
+
+func stop_voice(owner: Object = null) -> void:
+	if owner != null and _voice_owner_id != owner.get_instance_id():
+		return
+	current_voice = ""
+	_voice_owner_id = 0
+	if _voice_player == null:
+		return
+	_voice_player.stop()
+	_voice_player.stream = null
+
+func is_voice_playing() -> bool:
+	return _voice_player != null and _voice_player.playing

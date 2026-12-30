@@ -76,6 +76,8 @@ func _on_screen_requested(screen_name: String, args: Dictionary) -> void:
 	if _busy:
 		return
 	_busy = true
+	Navigator.busy = true
+	Audio.stop_voice()
 	_fade.mouse_filter = Control.MOUSE_FILTER_STOP
 	var out := create_tween()
 	out.tween_property(_fade, "color:a", 1.0, 0.14)
@@ -86,6 +88,7 @@ func _on_screen_requested(screen_name: String, args: Dictionary) -> void:
 	await back.finished
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_busy = false
+	Navigator.busy = false
 
 func _swap(screen_name: String, args: Dictionary) -> void:
 	if screen:

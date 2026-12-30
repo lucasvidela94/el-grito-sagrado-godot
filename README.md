@@ -134,7 +134,7 @@ godot/
 
 ```bash
 npm run test:unit    # 25 checks puros, sin assets: rejilla/A*, economía, combate, oleadas (lo que corre CI)
-npm run test:smoke   # 254 checks con assets: contenido (18 escenarios, intros, voces y guardas históricas) + integración de batalla y guiones de las 15 misiones
+npm run test:smoke   # 260 checks con assets: contenido (18 escenarios, intros, voces y guardas históricas) + integración de batalla, guiones de las 15 misiones y narrador de historia
 npm test             # ambos (vía tools/run_tests.sh, con timeout y verificación de log)
 ```
 
@@ -180,5 +180,7 @@ Correcciones salidas del code review: firma de la señal `attacked(attacker, tar
 Siguiente iteración: se extrajeron `SelectionController` (selección por clic/caja, arrastre y órdenes) y `PlacementController` (fantasma, validación y colocación) — `screens/battle/battle.gd` quedó en ~510 líneas — y se completó la migración a señales de `Building.completed`, `Building.train_finished` y `ResourceNode.depleted`.
 
 Última iteración: narrativa completa de las 15 misiones extraída del original (intro, líneas, elenco, música), pantalla nativa de historia con retratos, texto y las voces originales de cada línea, elenco y edificios entrenables por misión tomados de los datos originales, los 19 paquetes de voz convertidos (1501 clips) y progreso de campaña persistente con marca de misión completada.
+
+Historia: la voz del narrador usa un canal dedicado y se corta al pasar de viñeta, retroceder a campaña, saltar la historia o salir de la pantalla; las navegaciones rechazadas durante una transición no silencian la viñeta.
 
 Guiones de misión: motor `MissionScript` por tick (pasos con objetivo, `exit`/`timeout`, watches, actores, spawn de grupos, win/lose, edificios de guion) aplicado a las 15 misiones de la campaña, con HUD de objetivo y diálogos, marcadores dorados de zona y pruebas de integración que recorren victoria y derrota. Los finales de guion conservan además el texto de cierre original de cada misión. Los edificios entrenables de cada misión respetan el elenco explícito (`player.trains`) en lugar de mezclar siempre las unidades por defecto del edificio. El code review de Opus 5.6 endureció la base: victoria al cerrar el último paso, una sola transición por tick, caída/rescate de San Lorenzo por evento (Cabral muere al salvarlo), helpers compartidos, pruebas aisladas del guardado real y cobertura de todas las rutas de derrota. La revisión final agregó los edificios requeridos a cada plan (`required_buildings()`), corrigió el arranque de m05/m07/m11/m12, los finales de guion ahora muestran también el texto original de la campaña, y m12 aclara que votan los vecinos naturalizados.
