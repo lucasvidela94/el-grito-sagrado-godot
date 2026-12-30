@@ -6,7 +6,6 @@ const FOOD_HARVEST := 400.0
 const HOUSES_NEEDED := 2
 const HARVEST_PER_HOUSE := 0.9
 
-var produce := false
 
 func build() -> void:
 	victory_text = "El valle floreció con el agua del canal: llegó la primera cosecha de trigo en el Chubut."

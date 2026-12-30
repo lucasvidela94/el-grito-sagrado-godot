@@ -2,10 +2,10 @@ class_name MayoScript
 extends MissionScript
 
 const REALISTAS: Array[String] = ["realista", "realista", "realistab", "realistac", "realista"]
-const PLAZA_OFFSET := Vector2(5.0, -4.0)
+const PLAZA_OFFSET := Vector2(10.0, -5.0)
 const PLAZA_RADIUS := 4.5
 const PLAZA_NEEDED := 8
-const CUARTEL_OFFSETS: Array[Vector2] = [Vector2(-10.0, -3.0), Vector2(10.0, -6.0), Vector2(2.0, -11.0)]
+const CUARTEL_OFFSETS: Array[Vector2] = [Vector2(-10.0, -3.0), Vector2(12.0, 5.0), Vector2(2.0, -11.0)]
 const CUARTEL_RADIUS := 2.8
 
 var waves: Array[Unit] = []
@@ -18,7 +18,7 @@ func build() -> void:
 	victory_text = "El pueblo llenó la Plaza, los cuarteles se sumaron y Suipacha dio la primera victoria a la Junta."
 	plaza_point = battle.player_base + PLAZA_OFFSET
 	add_beacon(plaza_point, Style.GOLD)
-	cabildo = spawn_building(1, "cabildo", battle.player_base + Vector2(4.0, -5.0), 12)
+	cabildo = spawn_building(1, "cabildo", battle.player_base + Vector2(4.0, -5.0), 24)
 	for offset in CUARTEL_OFFSETS:
 		var point := battle.player_base + offset
 		cuartel_points.append(point)

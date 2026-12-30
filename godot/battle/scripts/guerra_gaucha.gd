@@ -63,7 +63,8 @@ func _start_salta() -> void:
 	waves = spawn_group(2, SALTA_1, battle.player_base + Vector2(13.0, 3.0), 2.0)
 	for enemy in waves:
 		enemy.order_move(battle.player_base, true)
-	say("Güemes", "Que entren. Una ciudad vacía no se come. Nadie se cruza con esa columna, ¿me oyeron?")
+	show_timer("Resistí", HOLD_SECONDS)
+	say("Güemes", "Que entren. Una ciudad vacía no se come. Cuando se dispersen a buscar comida, les caemos encima.")
 
 func _salta_held() -> bool:
 	return step_time >= HOLD_SECONDS and wave_cleared(waves)

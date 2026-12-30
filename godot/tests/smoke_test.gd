@@ -124,6 +124,8 @@ func _test_content() -> void:
 	check(Scenarios.campaign_mission(10).player.trains.has("corral"), "m09 trains jinetes from its corral")
 	check(first.mode == "script" and first.script_id == "m01" and first.enemy.buildings.is_empty(), "m01 runs the scripted El estrecho mission without an enemy base")
 	check(Scenarios.campaign_mission(1).mode == "script" and Scenarios.campaign_mission(1).script_id == "m02", "m02 runs the scripted Santa María del Buen Aire mission")
+	check(",".join(Scenarios.campaign_mission(1).player.trains.get("cuartel", [])) == "rodelero,ballestero,arcabucero,jineteconq", "m02 cuartel trains only its 1536 roster")
+	check(Scenarios.campaign_mission(0).player.trains.get("campamento", []).has("marinero"), "m01 camp keeps training its sailors")
 	var agua_roster: Array[String] = AguaHirviendoScript.new().enemy_roster()
 	check(Scenarios.campaign_mission(2).script_id == "m03" and agua_roster.has("casacaroja"), "m03 is the scripted Reconquista y Defensa with British redcoats")
 	check(Scenarios.campaign_mission(5).script_id == "m05" and Scenarios.campaign_mission(5).player.units.has("sanmartin"), "m05 is a scripted San Lorenzo mission with San Martín and Cabral")
@@ -893,6 +895,7 @@ func _test_agua_hirviendo() -> void:
 	check(battle.mission_script is AguaHirviendoScript, "m03 loads AguaHirviendoScript")
 	var guard := battle.mission_script as AguaHirviendoScript
 	check(guard.cabildo != null and guard.cabildo.alive, "m03 places the Cabildo to defend")
+	check(guard.cabildo != null and guard.cabildo.pos_u().distance_to(guard.retiro_point) > 5.0, "m03 Cabildo does not sit on the Retiro marker")
 	check(guard.current_step() != null and guard.current_step().id == &"retiro" and guard.waves.size() == 5, "m03 starts with the Retiro landing")
 	var party: Array[Unit] = [guard.liniers]
 	for candidate in battle.registry.units:
@@ -904,6 +907,7 @@ func _test_agua_hirviendo() -> void:
 	_kill_units(guard.waves)
 	battle._process(0.05)
 	check(guard.current_step() != null and guard.current_step().id == &"defensa" and guard.waves.size() == 5, "taking the Retiro starts the Defensa")
+	check(battle.hud.timer_label.visible and battle.hud.timer_label.text.contains("Resistí"), "m03 shows the Defensa countdown in the HUD")
 	_kill_units(guard.waves)
 	step(battle, 12.6, 0.1)
 	check(guard.second_wave_spawned and guard.waves.size() == 10, "m03 second British wave arrives during the Defensa")
@@ -926,6 +930,15 @@ func _test_mayo() -> void:
 	check(battle.mission_script is MayoScript, "mayo loads MayoScript")
 	var guard := battle.mission_script as MayoScript
 	check(guard.current_step() != null and guard.current_step().id == &"plaza", "mayo starts asking for the crowd in the Plaza")
+	check(guard.cabildo != null and guard.cabildo.pos_u().distance_to(guard.plaza_point) > 4.0, "mayo Cabildo does not sit on the Plaza marker")
+	battle.hud.dialogue_queue.clear()
+	battle.hud.dialogue_panel.visible = false
+	battle.hud.dialogue_time = 0.0
+	battle.hud.show_dialogue("A", "Primera línea", 2.0)
+	battle.hud.show_dialogue("B", "Segunda línea", 2.0)
+	check(battle.hud.dialogue_text.text.contains("Primera") and battle.hud.dialogue_queue.size() == 1, "HUD queues consecutive dialogue lines")
+	step(battle, 2.1, 0.1)
+	check(battle.hud.dialogue_text.text.contains("Segunda"), "HUD shows the queued dialogue line next")
 	var moved := 0
 	for candidate in battle.registry.units:
 		if is_instance_valid(candidate) and candidate.alive and candidate.team == 1 and moved < 8:
@@ -933,6 +946,8 @@ func _test_mayo() -> void:
 			moved += 1
 	battle._process(0.05)
 	check(guard.current_step() != null and guard.current_step().id == &"cuarteles", "eight neighbours in the Plaza advance to the barracks")
+	battle._process(0.05)
+	check(not guard.cuartel_done[0] and not guard.cuartel_done[1] and not guard.cuartel_done[2], "mayo barracks do not complete from the Plaza crowd")
 	for i in guard.cuartel_points.size():
 		var unit := guard.alive_units(1)[0]
 		_teleport(unit, guard.cuartel_points[i] + Vector2(0.2, 0.0))
@@ -964,6 +979,7 @@ func _test_guerra_gaucha() -> void:
 	_kill_units(guard.waves)
 	battle._process(0.05)
 	check(guard.current_step() != null and guard.current_step().id == &"salta" and guard.waves.size() == 5, "clearing the ambush starts the defence of Salta")
+	check(battle.hud.timer_label.visible and battle.hud.timer_label.text.contains("Resistí"), "m06 shows the Salta countdown in the HUD")
 	_kill_units(guard.waves)
 	step(battle, 12.6, 0.1)
 	check(guard.second_wave_spawned and guard.waves.size() == 11, "the second royalist column arrives in Salta")
@@ -1028,10 +1044,12 @@ func _test_curupayti() -> void:
 		_teleport(unit, guard.trench_point + Vector2(0.3 * float(soldiers.find(unit)), 0.2))
 	battle._process(0.05)
 	check(guard.current_step() != null and guard.current_step().id == &"retreat", "four soldiers at the trench start the retreat")
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"retreat", "curupayti retreat waits for soldiers who reached the trench")
 	for unit in soldiers:
 		_teleport(unit, guard.rally_point + Vector2(0.3 * float(soldiers.find(unit)), 0.2))
 	battle._process(0.05)
-	check(battle.finished and battle.won and battle.hud.is_modal_open(), "bringing four soldiers back wins curupayti")
+	check(battle.finished and battle.won and battle.hud.is_modal_open(), "bringing four trench soldiers back wins curupayti")
 	check(battle.end_text_override.contains("La trinchera aguanta"), "curupayti keeps the original ending after the scripted text")
 	battle.queue_free()
 
@@ -1043,6 +1061,12 @@ func _test_curupayti() -> void:
 	lost._process(0.05)
 	check(lost.finished and not lost.won and lost.hud.is_modal_open(), "curupayti is lost when the soldiers are wiped out")
 	lost.queue_free()
+
+	var camp_lost := _new_battle(Scenarios.campaign_mission(11))
+	camp_lost.player_camp.take_damage(100000.0)
+	camp_lost._process(0.05)
+	check(camp_lost.finished and not camp_lost.won and camp_lost.hud.is_modal_open(), "curupayti is lost when the allied camp falls")
+	camp_lost.queue_free()
 
 func _test_caseros() -> void:
 	print("integration: Caseros mission script")

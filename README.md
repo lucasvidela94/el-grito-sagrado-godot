@@ -134,7 +134,7 @@ godot/
 
 ```bash
 npm run test:unit    # 25 checks puros, sin assets: rejilla/A*, economía, combate, oleadas (lo que corre CI)
-npm run test:smoke   # 243 checks con assets: contenido (18 escenarios, intros, voces y guardas históricas) + integración de batalla y guiones de las 15 misiones
+npm run test:smoke   # 254 checks con assets: contenido (18 escenarios, intros, voces y guardas históricas) + integración de batalla y guiones de las 15 misiones
 npm test             # ambos (vía tools/run_tests.sh, con timeout y verificación de log)
 ```
 

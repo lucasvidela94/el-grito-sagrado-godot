@@ -12,16 +12,17 @@ const DEFAULT_BUILD := ["rancho", "cuartel", "fogon", "cruz", "palenque", "mangr
 const DEFAULT_WORKER := "aldeano"
 const MISSION_PLANS := {
 	"m01": {"mode": "script", "script": "m01", "enemy_empty": true,
-		"objective": "Levantá una cruz en el campamento (20 de madera) y juntá víveres."},
+		"objective": "Levantá una cruz en el campamento (20 de madera) y juntá víveres.",
+		"player_trains": {"campamento": ["marinero", "leal"]}},
 	"m02": {"mode": "script", "script": "m02", "enemy_empty": true,
 		"player_resources": {"c": 60.0, "m": 120.0, "p": 30.0, "l": 40.0},
 		"objective": "Pasá hambre: juntá 120 de comida en el fuerte."},
 	"m03": {"mode": "script", "script": "m03", "enemy_empty": true,
 		"objective": "Tomá el Retiro: llevá a Liniers y su tropa a la marca y vencé a la guarnición inglesa.",
 		"player_units": ["liniers", "guemesj", "pedraza", "patricio", "patricio", "pardos", "pardos", "miliciano", "miliciano", "husar", "canon", "aldeano", "aldeano", "aldeano", "aldeano"],
-		"player_buildings": ["campamento", "fogon"],
-		"player_build": ["campamento", "molino", "obraje", "cuartel", "caballeriza", "maestranza", "mangrullo", "fogon"],
-		"player_trains": {"campamento": ["aldeano"], "cuartel": ["patricio", "pardos", "miliciano", "fusilero"], "caballeriza": ["husar", "gaucho", "granadero"], "maestranza": ["canon"]},
+		"player_buildings": ["campamento", "fogon", "rancho"],
+		"player_build": ["campamento", "rancho", "molino", "obraje", "cuartel", "caballeriza", "maestranza", "mangrullo", "fogon"],
+		"player_trains": {"campamento": ["aldeano"], "cuartel": ["patricio", "pardos", "miliciano"], "caballeriza": ["husar"], "maestranza": ["canon"]},
 		"player_resources": {"c": 200.0, "m": 220.0, "p": 80.0, "l": 80.0}},
 	"mayo": {"mode": "script", "script": "mayo", "enemy_empty": true,
 		"objective": "Reuní al pueblo en la Plaza: llevá 8 personas a la marca del Cabildo.",
@@ -44,7 +45,7 @@ const MISSION_PLANS := {
 	"m06": {"mode": "script", "script": "m06", "enemy_empty": true,
 		"objective": "Prepará la guerrilla: levantá un corral para los Infernales.",
 		"player_units": ["guemes", "infernal", "infernal", "gaucho", "gaucho", "gaucho", "aldeano", "aldeano", "aldeano", "aldeano"],
-		"player_buildings": ["campamento", "fogon"],
+		"player_buildings": ["campamento", "fogon", "rancho"],
 		"player_build": ["campamento", "rancho", "obraje", "corral", "mangrullo", "fogon", "palenque"],
 		"player_trains": {"campamento": ["aldeano", "gaucho"], "corral": ["gaucho", "infernal"]},
 		"player_resources": {"c": 300.0, "m": 260.0, "p": 60.0, "l": 60.0}},
@@ -64,10 +65,10 @@ const MISSION_PLANS := {
 		"player_resources": {"c": 420.0, "m": 620.0, "p": 480.0, "l": 320.0}},
 	"caseros": {"mode": "script", "script": "caseros", "enemy_empty": true,
 		"objective": "Llevá a Urquiza a la plaza de Entre Ríos (marca dorada) para el Pronunciamiento.",
-		"player_units": ["urquiza", "sarmiento", "gaucho", "gaucho", "gaucho", "fusilero", "fusilero", "canon", "aldeano", "aldeano", "aldeano", "aldeano"],
-		"player_buildings": ["campamento", "fogon"],
+		"player_units": ["urquiza", "sarmiento", "gaucho", "gaucho", "gaucho", "fusilero", "fusilero", "canon", "aldeano", "aldeano"],
+		"player_buildings": ["campamento", "fogon", "rancho"],
 		"player_build": ["campamento", "rancho", "casa", "obraje", "cuartel", "caballeriza", "maestranza", "mangrullo", "fogon"],
-		"player_trains": {"campamento": ["aldeano"], "cuartel": ["fusilero", "miliciano"], "caballeriza": ["gaucho"], "maestranza": ["canon"]},
+		"player_trains": {"campamento": ["aldeano"], "cuartel": ["fusilero"], "caballeriza": ["gaucho"], "maestranza": ["canon"]},
 		"player_resources": {"c": 340.0, "m": 300.0, "p": 140.0, "l": 160.0}},
 	"m09": {"mode": "script", "script": "m09", "enemy_name": "El desierto", "enemy_empty": true,
 		"objective": "Pasá el primer invierno: juntá 250 de comida y levantá 2 casas galesas.",
@@ -79,7 +80,7 @@ const MISSION_PLANS := {
 	"curupayti": {"mode": "script", "script": "curupayti", "enemy_empty": true,
 		"objective": "Avanzá a la trinchera de Curupaytí: llevá 4 soldados a la marca roja.",
 		"player_units": ["mitre65", "dominguito", "candido", "linea65", "linea65", "linea65", "linea65", "gaucho", "gaucho", "aldeano", "aldeano", "aldeano", "aldeano"],
-		"player_buildings": ["campamento", "fogon"],
+		"player_buildings": ["campamento", "fogon", "rancho"],
 		"player_build": ["campamento", "rancho", "hospitalc", "obraje", "bateria", "mangrullo", "fogon", "zanja", "palenque"],
 		"player_trains": {"campamento": ["aldeana", "linea65", "gaucho"]},
 		"player_resources": {"c": 200.0, "m": 200.0, "p": 80.0, "l": 80.0}},
@@ -368,7 +369,7 @@ static func _player_roster_from_narrative(narrative: Dictionary, year: int) -> D
 				var unit_id := str(entry)
 				if GameData.has_unit(unit_id) and not trainable.has(unit_id):
 					trainable.append(unit_id)
-		if building_id != "campamento":
+		elif building_id != "campamento":
 			for unit_id in GameData.building(building_id).trains:
 				if GameData.has_unit(unit_id) and not trainable.has(unit_id) and not GameData.unit(unit_id).worker:
 					trainable.append(unit_id)

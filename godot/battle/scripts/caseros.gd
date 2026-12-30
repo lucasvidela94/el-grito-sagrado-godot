@@ -20,7 +20,7 @@ func build() -> void:
 	urquiza = actor("urquiza")
 	add_step(&"plaza", "Llevá a Urquiza a la plaza de Entre Ríos (marca dorada) para el Pronunciamiento.", _say_plaza, _at_plaza)
 	add_step(&"army", "Prepará el Ejército Grande: levantá un cuartel y reuní 10 soldados.", _say_army, _army_ready)
-	add_step(&"caseros", "Cruzá el río y vencé a Rosas en Caseros: quebrá la línea federal.", _start_caseros, _caseros_won)
+	add_step(&"caseros", "Vencé a las oleadas federales de Rosas en Caseros.", _start_caseros, _caseros_won)
 	watch(camp_lost, _on_camp_lost)
 	watch(players_wiped, _on_wiped)
 	watch(func() -> bool: return not is_alive(urquiza), _on_urquiza_dead)

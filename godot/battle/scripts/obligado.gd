@@ -63,6 +63,7 @@ func _batteries_ready() -> bool:
 func _start_barrage() -> void:
 	waves.clear()
 	second_wave_spawned = false
+	show_timer("Resistí", BARRAGE_SECONDS)
 	waves = spawn_group(2, LANDING_1, batteries_line + Vector2(8.0, -2.0), 2.0)
 	for enemy in waves:
 		enemy.order_move(battle.player_base, true)

@@ -17,6 +17,7 @@ var dialogue_panel: PanelContainer
 var dialogue_name: Label
 var dialogue_text: Label
 var dialogue_time := 0.0
+var dialogue_queue: Array[Dictionary] = []
 var pop_label: Label
 var resource_labels: Dictionary = {}
 var selection_name: Label
@@ -178,6 +179,12 @@ func set_objective(text: String) -> void:
 	objective_label.visible = text != ""
 
 func show_dialogue(speaker: String, text: String, seconds: float = 4.5) -> void:
+	if dialogue_panel.visible and dialogue_time > 0.0:
+		dialogue_queue.append({"speaker": speaker, "text": text, "seconds": seconds})
+		return
+	_present_dialogue(speaker, text, seconds)
+
+func _present_dialogue(speaker: String, text: String, seconds: float) -> void:
 	dialogue_name.text = speaker
 	dialogue_text.text = "«%s»" % text
 	dialogue_time = seconds
@@ -187,13 +194,21 @@ func refresh(delta: float) -> void:
 	if dialogue_time > 0.0:
 		dialogue_time -= delta
 		if dialogue_time <= 0.0 and dialogue_panel != null:
-			dialogue_panel.visible = false
+			if not dialogue_queue.is_empty():
+				var next: Dictionary = dialogue_queue.pop_front()
+				_present_dialogue(str(next["speaker"]), str(next["text"]), float(next["seconds"]))
+			else:
+				dialogue_panel.visible = false
 	var resources: Dictionary = battle.economy.wallet(1)
 	for key in resource_labels.keys():
 		var res_label: Label = resource_labels[key]
 		res_label.text = "%s %d" % [GameData.resource_name(key), int(resources.get(key, 0.0))]
 	pop_label.text = "Población %d/%d" % [battle.pop_used(1), battle.pop_cap(1)]
-	if battle.scenario.mode == "survive":
+	if battle.mission_script != null and battle.mission_script.timer_label != "":
+		timer_label.visible = true
+		var script_remaining: int = int(ceil(battle.mission_script.timer_remaining))
+		timer_label.text = "%s %d:%02d" % [battle.mission_script.timer_label, script_remaining / 60, script_remaining % 60]
+	elif battle.scenario.mode == "survive":
 		timer_label.visible = true
 		var remaining: int = int(ceil(battle.countdown))
 		timer_label.text = "Resistí %d:%02d" % [remaining / 60, remaining % 60]

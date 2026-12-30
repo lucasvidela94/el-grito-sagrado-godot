@@ -2,8 +2,8 @@ class_name AguaHirviendoScript
 extends MissionScript
 
 const RETIRO: Array[String] = ["casacaroja", "casacaroja", "highlander", "highlander", "dragon"]
-const DEFENSE_1: Array[String] = ["casacaroja", "casacaroja", "casacaroja", "highlander", "highlander"]
-const DEFENSE_2: Array[String] = ["dragon", "dragon", "casacaroja", "casacaroja", "highlander"]
+const DEFENSE_1: Array[String] = ["casacaroja", "casacaroja", "casacaroja", "casacaroja", "casacaroja"]
+const DEFENSE_2: Array[String] = ["dragon", "dragon", "casacaroja", "casacaroja", "casacaroja"]
 const RETIRO_OFFSET := Vector2(14.0, -8.0)
 const RETIRO_RADIUS := 7.0
 const COLUMN := 4
@@ -20,7 +20,7 @@ func build() -> void:
 	victory_text = "El Retiro cayó, el Cabildo resistió y Buenos Aires expulsó a los ingleses."
 	retiro_point = battle.player_base + RETIRO_OFFSET
 	add_beacon(retiro_point, Style.GOLD)
-	cabildo = spawn_building(1, "cabildo", battle.player_base + Vector2(5.0, -5.0), 12)
+	cabildo = spawn_building(1, "cabildo", battle.player_base + Vector2(5.0, -5.0), 24)
 	liniers = actor("liniers")
 	add_step(&"retiro", "Tomá el Retiro: llevá a Liniers y su tropa a la marca y vencé a la guarnición inglesa.", _say_retiro, _retiro_taken)
 	add_step(&"defensa", "La Defensa: que no caiga el Cabildo. Resistí el ataque inglés.", _start_defense, _defense_held)
@@ -69,7 +69,8 @@ func _start_defense() -> void:
 	for enemy in waves:
 		enemy.order_move(battle.player_base, true)
 	second_wave_spawned = false
-	say("Pedraza", "Venía peleando al lado de mi marido. Este fusil era del inglés que le tiró. ¿Vamos a la plaza?")
+	show_timer("Resistí", DEFENSE_SECONDS)
+	say("Pedraza", "Y ollas al fuego. Agua, aceite, lo que haya, pero que hierva. El que quiera entrar a mi casa, que entre bien cocido.")
 
 func _defense_held() -> bool:
 	return step_time >= DEFENSE_SECONDS and wave_cleared(waves)
@@ -81,7 +82,7 @@ func _on_camp_lost() -> void:
 	lose("El campamento de Buenos Aires cayó en manos de los ingleses.")
 
 func _on_wiped() -> void:
-	lose("La Reconquista se deshizo en las calles. Beresford sigue mandando en el Fuerte.")
+	lose("La Reconquista y la Defensa se deshicieron en las calles.")
 
 func _on_liniers_dead() -> void:
 	lose("Cayó Liniers: sin su jefe, la Reconquista pierde empuje.")

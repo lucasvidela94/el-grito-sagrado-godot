@@ -15,6 +15,9 @@ var steps: Array[Step] = []
 var watches: Array[Dictionary] = []
 var actors: Dictionary = {}
 var victory_text := ""
+var timer_label := ""
+var timer_total := 0.0
+var timer_remaining := 0.0
 var index := -1
 var step_time := 0.0
 var elapsed := 0.0
@@ -53,6 +56,8 @@ func tick(delta: float) -> void:
 		return
 	var step: Step = steps[index]
 	step_time += delta
+	if timer_label != "":
+		timer_remaining = maxf(0.0, timer_total - step_time)
 	if step.done.is_valid() and bool(step.done.call()):
 		if not finished and not _transitioned:
 			_complete_step()
@@ -113,6 +118,9 @@ func _complete_step() -> void:
 func _enter_next() -> void:
 	index += 1
 	step_time = 0.0
+	timer_label = ""
+	timer_total = 0.0
+	timer_remaining = 0.0
 	_transitioned = true
 	if index >= steps.size():
 		win()
@@ -121,6 +129,11 @@ func _enter_next() -> void:
 	battle.hud.set_objective(step.objective)
 	if step.enter.is_valid():
 		step.enter.call()
+
+func show_timer(label: String, total: float) -> void:
+	timer_label = label
+	timer_total = total
+	timer_remaining = total
 
 func say(speaker: String, text: String, seconds: float = 4.5) -> void:
 	battle.hud.show_dialogue(speaker, text, seconds)
@@ -192,7 +205,7 @@ func building_count(team_id: int, type_key: String, complete_only: bool = true) 
 func spawn_building(team_id: int, type_key: String, center: Vector2, radius: int = 10) -> Building:
 	var def: BuildingDef = GameData.building(type_key)
 	var base_cell := Vector2i(floori(center.x), floori(center.y)) - Vector2i(def.size / 2, def.size / 2)
-	for r in maxi(radius, 20):
+	for r in radius:
 		for dx in range(-r, r + 1):
 			for dy in range(-r, r + 1):
 				if absi(dx) != r and absi(dy) != r:
@@ -200,6 +213,7 @@ func spawn_building(team_id: int, type_key: String, center: Vector2, radius: int
 				var cell := base_cell + Vector2i(dx, dy)
 				if battle.can_place(cell, def.size):
 					return battle.create_building(team_id, type_key, cell, true)
+	push_error("MissionScript.spawn_building could not place %s near %s" % [type_key, str(center)])
 	return null
 
 func units_in(team_id: int, point: Vector2, radius: float) -> Array[Unit]:
