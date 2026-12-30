@@ -3,6 +3,7 @@ extends Node
 const CONFIG_PATH := "user://progress.cfg"
 
 var won: Dictionary = {}
+var persistence_enabled := true
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -26,6 +27,8 @@ func mark_won(id: String) -> void:
 	save_progress()
 
 func save_progress() -> void:
+	if not persistence_enabled:
+		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("campaign", "won", won)
 	cfg.save(CONFIG_PATH)

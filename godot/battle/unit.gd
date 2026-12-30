@@ -54,6 +54,7 @@ var repath_timer := 0.0
 var work_clock := 0.0
 var selected := false
 var alive := true
+var stunned := false
 var anim: SheetAnim
 var _sprite: Sprite2D
 
@@ -94,6 +95,15 @@ func tick(delta: float) -> void:
 		anim.advance(delta, heading)
 		return
 	if not alive:
+		return
+	if stunned:
+		state = State.IDLE
+		order = Order.NONE
+		order_auto = false
+		target = null
+		path.clear()
+		attack_anim_left = 0.0
+		_animate(delta)
 		return
 	attack_timer = maxf(0.0, attack_timer - delta)
 	think_timer -= delta

@@ -23,16 +23,36 @@ func step(battle: BattleScreen, seconds: float, dt: float = 0.05) -> void:
 	for i in frames:
 		battle._process(dt)
 
+func _new_battle(scenario: Scenario) -> BattleScreen:
+	var battle := Control.new()
+	battle.set_script(load(BATTLE_SCRIPT))
+	battle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(battle)
+	battle.build({"scenario": scenario, "auto_start": true})
+	battle.set_process(false)
+	return battle as BattleScreen
+
+func _wipe_team(battle: BattleScreen, team_id: int) -> void:
+	for candidate in battle.registry.units.duplicate():
+		if is_instance_valid(candidate) and candidate.team == team_id and candidate.alive:
+			candidate.take_damage(100000.0)
+
 func _ready() -> void:
+	var saved_won: Dictionary = Progress.won.duplicate()
+	Progress.persistence_enabled = false
 	_test_content()
 	_test_battle()
 	await _test_walled_target()
 	print("smoke: result")
 	if failures.is_empty():
 		print("SMOKE OK")
-		get_tree().quit(0)
 	else:
 		print("SMOKE FAILED: ", failures)
+	Progress.won = saved_won
+	Progress.persistence_enabled = true
+	if failures.is_empty():
+		get_tree().quit(0)
+	else:
 		get_tree().quit(1)
 
 func tiny_node_check(battle: BattleScreen, cell: Vector2i) -> void:
@@ -113,6 +133,17 @@ func _test_content() -> void:
 			guard_errors.append(sc.id + ":no-enemy-camp")
 		if sc.mode != "destroy" and not sc.enemy.buildings.is_empty():
 			guard_errors.append(sc.id + ":enemy-base-in-non-destroy")
+		if sc.script_id != "":
+			var mission_script: MissionScript = MissionScripts.create(sc.script_id)
+			if mission_script == null:
+				guard_errors.append(sc.id + ":script-missing")
+			else:
+				var roster: Array[String] = mission_script.enemy_roster()
+				if roster.is_empty():
+					guard_errors.append(sc.id + ":empty-script-roster")
+				for unit_id in roster:
+					if not GameData.has_unit(unit_id):
+						guard_errors.append(sc.id + ":script-unit:" + unit_id)
 	check(mode_counts["destroy"] == 5 and mode_counts["survive"] == 6 and mode_counts["reach"] == 1 and mode_counts["script"] == 3, "mission modes: 5 destroy, 6 survive, 1 reach, 3 script (%s)" % str(mode_counts))
 	check(guard_errors.is_empty(), "enemy sides match original team-2 players and mission mode (%s)" % ", ".join(guard_errors.slice(0, 3)))
 
@@ -299,8 +330,6 @@ func _test_walled_target() -> void:
 	check(battle.finished, "destroying the enemy camp ends the battle")
 	check(battle.hud.is_modal_open(), "victory modal is shown")
 	check(Progress.is_won("m03"), "winning a campaign mission marks it as won")
-	Progress.won.erase("m03")
-	Progress.save_progress()
 	battle.queue_free()
 	await get_tree().process_frame
 	_test_defeat()
@@ -362,53 +391,64 @@ func _test_reach() -> void:
 
 func _test_san_lorenzo() -> void:
 	print("integration: San Lorenzo mission script")
-	var battle := Control.new()
-	battle.set_script(load(BATTLE_SCRIPT))
-	battle.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(battle)
-	battle.build({"scenario": Scenarios.campaign_mission(5), "auto_start": true})
-	battle.set_process(false)
+	var battle := _new_battle(Scenarios.campaign_mission(5))
 	check(battle.mission_script is SanLorenzoScript, "m05 loads SanLorenzoScript")
 	check(player_unit_count(battle) == 8 and battle.player_camp == null, "m05 starts with 8 granaderos and no base")
 	var guard := battle.mission_script as SanLorenzoScript
 	check(guard.enemies.size() == 6, "m05 spawns a six-man royalist column")
 	check(guard.current_step() != null and guard.current_step().id == &"wait", "m05 starts waiting for the landing")
-	step(battle, 0.2)
-	check(guard.current_step() != null and guard.current_step().id == &"charge", "m05 moves to the charge when the column closes in")
+	battle._process(0.2)
+	check(guard.current_step() != null and guard.current_step().id == &"wait", "the column is still far after 0.2s")
+	var waited := 0.2
+	while guard.current_step() != null and guard.current_step().id == &"wait" and waited < 8.0:
+		battle._process(0.1)
+		waited += 0.1
+	check(guard.current_step() != null and guard.current_step().id == &"charge" and waited > 1.5, "the charge step starts when the column closes in (%.1fs)" % waited)
+	var rider: Unit = guard.alive_units(1)[0]
+	rider.order_attack(guard.enemies[0])
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"fight", "ordering the attack starts the fight")
+	step(battle, 2.6, 0.05)
+	check(guard.fall_triggered and guard.current_step() != null and guard.current_step().id == &"rescue", "after 2.5s of fight San Martín falls and the rescue starts")
+	check(guard.san_martin.stunned, "the fallen San Martín is stunned")
 	guard.cabral.spot = guard.san_martin.spot + Vector2(7.0, 0.0)
 	guard.cabral.position = Iso.project(guard.cabral.spot.x, guard.cabral.spot.y)
-	guard.san_martin.hp = guard.san_martin.max_hp * 0.3
-	battle._process(0.05)
-	check(guard.current_step() != null and guard.current_step().id == &"rescue", "a wounded San Martín triggers the rescue step")
-	step(battle, 0.35)
-	check(guard.current_step() != null and guard.current_step().id == &"rescue", "rescue stays open while Cabral is away")
-	guard.cabral.spot = guard.san_martin.spot + Vector2(0.5, 0.0)
-	guard.cabral.position = Iso.project(guard.cabral.spot.x, guard.cabral.spot.y)
-	battle._process(0.05)
-	check(guard.current_step() != null and guard.current_step().id == &"pursue" and is_equal_approx(guard.san_martin.hp, guard.san_martin.max_hp), "Cabral reaches San Martín and the charge resumes")
 	for enemy in guard.enemies:
 		if is_instance_valid(enemy) and enemy.alive:
 			enemy.take_damage(100000.0)
 	battle._process(0.05)
-	check(battle.finished and battle.hud.is_modal_open(), "m05 ends with victory when the column breaks")
+	check(not battle.finished and guard.current_step() != null and guard.current_step().id == &"rescue", "breaking the column during the rescue does not skip it")
+	battle._process(0.05)
+	check(not battle.finished and guard.san_martin.stunned and guard.current_step() != null and guard.current_step().id == &"rescue", "the rescue is still pending while Cabral is away")
+	guard.cabral.spot = guard.san_martin.spot + Vector2(0.5, 0.0)
+	guard.cabral.position = Iso.project(guard.cabral.spot.x, guard.cabral.spot.y)
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"pursue", "Cabral reaches San Martín and the mission moves to the pursuit")
+	check(not guard.san_martin.stunned and is_equal_approx(guard.san_martin.hp, guard.san_martin.max_hp), "San Martín is back on his feet with full health")
+	battle._process(0.05)
+	check(battle.finished and battle.won and battle.hud.is_modal_open(), "m05 ends with victory when the column is broken")
 	battle.queue_free()
+
+	var lost := _new_battle(Scenarios.campaign_mission(5))
+	_wipe_team(lost, 1)
+	lost._process(0.05)
+	check(lost.finished and not lost.won and lost.hud.is_modal_open(), "m05 is lost when the granaderos are wiped out")
+	lost.queue_free()
 
 func _test_el_estrecho() -> void:
 	print("integration: El estrecho mission script")
-	var battle := Control.new()
-	battle.set_script(load(BATTLE_SCRIPT))
-	battle.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(battle)
-	battle.build({"scenario": Scenarios.campaign_mission(0), "auto_start": true})
-	battle.set_process(false)
+	var battle := _new_battle(Scenarios.campaign_mission(0))
 	check(battle.mission_script is ElEstrechoScript, "m01 loads ElEstrechoScript")
 	var guard := battle.mission_script as ElEstrechoScript
 	check(guard.current_step() != null and guard.current_step().id == &"cross", "m01 starts asking for a cross")
 	var cross_cell: Vector2i = battle.grid.nearest_open(Vector2i(int(battle.player_base.x) - 4, int(battle.player_base.y) + 2))
 	battle.pay(1, GameData.building("cruz").cost)
-	battle.create_building(1, "cruz", cross_cell, true)
+	var site: Building = battle.create_building(1, "cruz", cross_cell, false)
 	battle._process(0.05)
-	check(guard.current_step() != null and guard.current_step().id == &"mutiny" and guard.waves.size() == 4, "building the cross triggers the mutiny with four amotinados")
+	check(guard.current_step() != null and guard.current_step().id == &"cross", "an unfinished cross site does not advance the step")
+	site.add_build(1000.0)
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"mutiny" and guard.waves.size() == 4, "finishing the cross triggers the mutiny with four amotinados")
 	for enemy in guard.waves:
 		if is_instance_valid(enemy) and enemy.alive:
 			enemy.take_damage(100000.0)
@@ -427,22 +467,23 @@ func _test_el_estrecho() -> void:
 	scout.spot = guard.strait_point + Vector2(0.4, 0.0)
 	scout.position = Iso.project(scout.spot.x, scout.spot.y)
 	battle._process(0.05)
-	check(battle.finished and battle.hud.is_modal_open(), "reaching the strait wins the mission")
+	check(battle.finished and battle.won and battle.hud.is_modal_open(), "reaching the strait wins the mission")
 	battle.queue_free()
+
+	var lost := _new_battle(Scenarios.campaign_mission(0))
+	lost.player_camp.take_damage(100000.0)
+	lost._process(0.05)
+	check(lost.finished and not lost.won and lost.hud.is_modal_open(), "m01 is lost when the camp falls")
+	lost.queue_free()
 
 func _test_santa_maria() -> void:
 	print("integration: Santa María del Buen Aire mission script")
-	var battle := Control.new()
-	battle.set_script(load(BATTLE_SCRIPT))
-	battle.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(battle)
-	battle.build({"scenario": Scenarios.campaign_mission(1), "auto_start": true})
-	battle.set_process(false)
+	var battle := _new_battle(Scenarios.campaign_mission(1))
 	check(battle.mission_script is SantaMariaScript, "m02 loads SantaMariaScript")
 	var guard := battle.mission_script as SantaMariaScript
 	check(guard.current_step() != null and guard.current_step().id == &"hunger", "m02 starts with the hunger objective")
-	check(int(round(battle.economy.amount(1, "c"))) == 80, "m02 starts with its scripted rations")
-	battle.economy.add(1, "c", 30.0)
+	check(int(round(battle.economy.amount(1, "c"))) == 60, "m02 starts with its scripted rations")
+	battle.economy.add(1, "c", 65.0)
 	battle._process(0.05)
 	check(guard.current_step() != null and guard.current_step().id == &"raid" and guard.waves.size() == 3, "gathering food triggers the first Querandí raid")
 	for enemy in guard.waves:
@@ -454,7 +495,16 @@ func _test_santa_maria() -> void:
 		if is_instance_valid(enemy) and enemy.alive:
 			enemy.take_damage(100000.0)
 	battle._process(0.05)
-	check(guard.current_step() != null and guard.current_step().id == &"stand", "clearing the siege advances to the final stand")
+	check(guard.current_step() != null and guard.current_step().id == &"stand" and guard.waves.size() == 2, "clearing the siege starts the last attack")
+	for enemy in guard.waves:
+		if is_instance_valid(enemy) and enemy.alive:
+			enemy.take_damage(100000.0)
 	step(battle, 21.0, 0.1)
-	check(battle.finished and battle.hud.is_modal_open(), "holding the fort wins the mission")
+	check(battle.finished and battle.won and battle.hud.is_modal_open(), "holding the fort wins the mission")
 	battle.queue_free()
+
+	var lost := _new_battle(Scenarios.campaign_mission(1))
+	_wipe_team(lost, 1)
+	lost._process(0.05)
+	check(lost.finished and not lost.won and lost.hud.is_modal_open(), "m02 is lost when the defenders are wiped out")
+	lost.queue_free()

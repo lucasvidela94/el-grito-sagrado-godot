@@ -6,6 +6,7 @@ class Step extends RefCounted:
 	var objective := ""
 	var enter: Callable = Callable()
 	var done: Callable = Callable()
+	var exit: Callable = Callable()
 	var timeout := 0.0
 	var on_timeout: Callable = Callable()
 
@@ -13,11 +14,13 @@ var battle: BattleScreen
 var steps: Array[Step] = []
 var watches: Array[Dictionary] = []
 var actors: Dictionary = {}
+var victory_text := ""
 var index := -1
 var step_time := 0.0
 var elapsed := 0.0
 var started := false
 var finished := false
+var _transitioned := false
 
 func setup(owner_battle: BattleScreen) -> void:
 	battle = owner_battle
@@ -33,6 +36,7 @@ func tick(delta: float) -> void:
 	if not started or finished:
 		return
 	elapsed += delta
+	_transitioned = false
 	for watch in watches:
 		if bool(watch.get("fired", false)) and bool(watch.get("once", true)):
 			continue
@@ -43,28 +47,30 @@ func tick(delta: float) -> void:
 		var action: Callable = watch["action"]
 		if action.is_valid():
 			action.call()
-		if finished:
+		if finished or _transitioned:
 			return
 	if index < 0 or index >= steps.size():
 		return
 	var step: Step = steps[index]
 	step_time += delta
 	if step.done.is_valid() and bool(step.done.call()):
-		_enter_next()
+		if not finished and not _transitioned:
+			_complete_step()
 		return
 	if step.timeout > 0.0 and step_time >= step.timeout:
 		step_time = 0.0
 		if step.on_timeout.is_valid():
 			step.on_timeout.call()
-		else:
+		elif not finished:
 			lose("Se terminó el tiempo.")
 
-func add_step(id: StringName, objective: String, enter: Callable = Callable(), done: Callable = Callable(), timeout: float = 0.0, on_timeout: Callable = Callable()) -> void:
+func add_step(id: StringName, objective: String, enter: Callable = Callable(), done: Callable = Callable(), timeout: float = 0.0, on_timeout: Callable = Callable(), exit_callable: Callable = Callable()) -> void:
 	var step := Step.new()
 	step.id = id
 	step.objective = objective
 	step.enter = enter
 	step.done = done
+	step.exit = exit_callable
 	step.timeout = timeout
 	step.on_timeout = on_timeout
 	steps.append(step)
@@ -90,10 +96,20 @@ func go_to(id: StringName) -> void:
 	index = target - 1
 	_enter_next()
 
+func _complete_step() -> void:
+	var step: Step = steps[index]
+	if step.exit.is_valid():
+		step.exit.call()
+	if finished:
+		return
+	_enter_next()
+
 func _enter_next() -> void:
 	index += 1
 	step_time = 0.0
-	if index < 0 or index >= steps.size():
+	_transitioned = true
+	if index >= steps.size():
+		win()
 		return
 	var step: Step = steps[index]
 	battle.hud.set_objective(step.objective)
@@ -128,11 +144,31 @@ func reached(team_id: int, point: Vector2, radius: float) -> bool:
 			return true
 	return false
 
+func camp_lost() -> bool:
+	if battle.player_camp == null:
+		return true
+	if not is_instance_valid(battle.player_camp):
+		return true
+	return not battle.player_camp.alive
+
+func wave_cleared(wave_units: Array[Unit]) -> bool:
+	for unit in wave_units:
+		if is_instance_valid(unit) and unit.alive:
+			return false
+	return true
+
+func players_wiped() -> bool:
+	return alive_units(1).is_empty()
+
+func enemy_roster() -> Array[String]:
+	return []
+
 func win(text: String = "") -> void:
 	if finished:
 		return
 	finished = true
-	battle.finish(true, text)
+	var final_text := text if text != "" else victory_text
+	battle.finish(true, final_text)
 
 func lose(text: String = "") -> void:
 	if finished:

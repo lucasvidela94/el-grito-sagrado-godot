@@ -135,8 +135,8 @@ func _build_banner() -> void:
 	banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	banner.anchor_left = 0.0
 	banner.anchor_right = 1.0
-	banner.offset_top = 60
-	banner.offset_bottom = 104
+	banner.offset_top = 104
+	banner.offset_bottom = 148
 	banner.modulate.a = 0.0
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(banner)

@@ -14,8 +14,8 @@ const MISSION_PLANS := {
 	"m01": {"mode": "script", "script": "m01", "enemy_empty": true,
 		"objective": "Levantá una cruz en el campamento (20 de madera) y juntá víveres."},
 	"m02": {"mode": "script", "script": "m02", "enemy_empty": true,
-		"player_resources": {"c": 80.0, "m": 120.0, "p": 30.0, "l": 40.0},
-		"objective": "Pasá hambre: juntá 100 de comida en el fuerte."},
+		"player_resources": {"c": 60.0, "m": 120.0, "p": 30.0, "l": 40.0},
+		"objective": "Pasá hambre: juntá 120 de comida en el fuerte."},
 	"m03": {"mode": "destroy", "objective": "Reconquistá Buenos Aires: expulsá a los ingleses de la ciudad.",
 		"enemy_units": ["casacaroja", "casacaroja", "highlander", "dragon"], "wave_units": ["casacaroja", "highlander", "dragon"]},
 	"mayo": {"mode": "destroy", "objective": "Sostené la Junta de Mayo y vencé a los realistas en Suipacha.",
@@ -28,7 +28,7 @@ const MISSION_PLANS := {
 		"player_buildings": [], "player_build": [], "player_trains": {}},
 	"m06": {"mode": "survive", "duration": 150.0, "objective": "Mantené la guerra gaucha: resistí el avance realista en Salta.",
 		"enemy_units": ["realista", "realistab", "realistac"], "wave_units": ["realista", "realistac"]},
-	"m07": {"mode": "destroy", "objective": "CruzÁ los Andes y tomá el campamento realista en Chacabuco.",
+	"m07": {"mode": "destroy", "objective": "Cruzá los Andes y tomá el campamento realista en Chacabuco.",
 		"enemy_units": ["realistab", "realista", "realistac"], "wave_units": ["realistab", "realistac"]},
 	"m08": {"mode": "survive", "duration": 120.0, "objective": "Defendé la Vuelta de Obligado: hacé pagar cara a la flota anglo-francesa.",
 		"enemy_units": ["infante_marina", "infante_marina", "infante_marina"], "wave_units": ["infante_marina"]},
@@ -395,11 +395,11 @@ static func _base_roster(id: String, year: int) -> Dictionary:
 	}
 
 static func _biome(id: String, year: int) -> String:
-	if id == "m01" or id == "m09" or id == "m11":
+	if id == "m09" or id == "m11":
 		return "patagonia"
 	if id == "m04" or id == "m07" or id == "m06":
 		return "andes"
-	if id == "m08" or id == "m05" or id == "caseros" or id == "m12":
+	if id == "m08" or id == "m05" or id == "caseros" or id == "m12" or id == "m02" or id == "m03" or id == "mayo":
 		return "litoral"
 	if year < 1700:
 		return "patagonia"
