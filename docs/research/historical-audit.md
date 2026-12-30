@@ -92,8 +92,14 @@ Fuentes históricas e institucionales (búsqueda Exa):
 
 A partir de la revisión de Opus 5.6 se agregó un motor de guiones por pasos (`godot/battle/mission_script.gd`): lista de pasos con objetivo, condición de cierre, timeout y `enter`; *watches* por tick; actores; `spawn_group`; `win`/`lose`. Cuando una misión tiene `script_id`, reemplaza las reglas por defecto (oleadas, cuenta regresiva, campamento). La HUD muestra el objetivo en curso y los diálogos.
 
-Guiones escritos (9 de 15 misiones; las 6 restantes usan modos genéricos de conquista o resistencia):
+Guiones escritos (15 de 15 misiones):
 
+- **m03 Agua hirviendo** (`agua_hirviendo.gd`): tomar el Retiro con Liniers y Güemes, y sostener la Defensa del Cabildo frente a dos oleadas inglesas.
+- **mayo ¿Dónde está el pueblo?** (`mayo.gd`): llenar la Plaza con el pueblo, ganar los tres cuarteles y vencer a los realistas en Suipacha.
+- **m06 La Guerra Gaucha** (`guerra_gaucha.gd`): levantar el corral de los Infernales, emboscar la columna de Jujuy y sostener Salta frente a dos oleadas realistas.
+- **caseros La puerta abierta** (`caseros.gd`): llevar a Urquiza a la plaza del Pronunciamiento, formar el Ejército Grande con cuartel y diez soldados, y vencer a Rosas en Caseros.
+- **m09 Pan y carne** (`pan_y_carne.gd`): pasar el primer invierno galés con dos casas y comida, levantar el mástil y la capilla de Rawson y lograr la primera cosecha con una acequia; sin enemigos, como en el original.
+- **curupayti Curupaytí** (`curupayti.gd`): avanzar con cuatro soldados hasta la trinchera paraguaya y replegarse con cuatro al campamento; la trinchera resiste.
 - **m01 El estrecho** (`el_estrecho.gd`): levantar una cruz terminada, repelar el motín de los capitanes amotinados, pasar el invierno con una nueva oleada y salir al oeste hacia el estrecho; los aónikenk nunca son hostiles.
 - **m02 Santa María del Buen Aire** (`santa_maria.gd`): juntar víveres con raciones cortas, repelar la oleada querandí a pie, resistir el asedio con flecheros de fuego y sostener el último ataque hasta la refundación de Garay.
 - **m04 Tierra arrasada** (`tierra_arrasada.gd`): cargar la caravana del Éxodo con Belgrano, abrir el vado del Pasaje contra la vanguardia realista y llegar a Tucumán.
@@ -105,5 +111,7 @@ Guiones escritos (9 de 15 misiones; las 6 restantes usan modos genéricos de con
 - **m12 El granero del mundo** (`granero_mundo.gd`): sembrar cuatro chacras y un granero, cosechar trigo, levantar escuela y comité y llevar a los vecinos a votar antes de que los capangas desalojen la colonia.
 
 El code review posterior de Opus 5.6 sobre el motor y los tres primeros guiones corrigió: caída de San Martín por evento y rescate bloqueante en m05, distancia inicial de la columna y convento marcado, cruz terminada en m01, victoria al cerrar el último paso, transiciones únicas por tick, rutas de derrota probadas, guardado real aislado en tests y rosters de guion verificados contra `players[].team`.
+
+La segunda tanda de guiones (m03, mayo, m06, caseros, m09, curupayti) sumó los edificios de guion (`spawn_building`, cabildo en m03 y mayo), el registro de edificios requeridos en los tests, el reemplazo de las listas de entrenamiento por el elenco explícito de la misión y rutas reales de construcción/combate para m01, m05 y m07 sin teletransportes ni bajas forzadas; el resto de los guiones sigue recorriendo pasos con atajos de test.
 
 La revisión final sobre los 9 guiones corrigió además: `mastil` agregado a los edificios construibles de m07 y un guard que exige que cada edificio requerido por un guion esté en `player.build`; en m05, atacar antes de tiempo ya no traba la misión, los jinetes no disparan solos durante la espera y Cabral muere al rescatar a San Martín; los realistas de m07 aparecen del lado de Chile; los finales de guion ahora muestran también el texto original de la campaña; en m11 los víveres se alejan del área de aparición, Moreno y su gente suben a la balsa y los centinelas los persiguen desde atrás; en m08 las baterías deben estar cerca de la línea del río; en m10 el malón aparece fuera de la vista y espera antes de atacar, y el mástil tarda en plantarse; en m12 el marcador y los capangas usan la escuela real y se aclara que votan los vecinos naturalizados; se quitaron chacras sin función de los planes donde no producen; `win()` conserva el final original; y las pruebas cubren más rutas de derrota, el texto original y la validez del bando enemigo.

@@ -13,14 +13,14 @@ Nada de WebView ni de navegador en tiempo de ejecución: la interfaz, el mapa, l
 | Área | Estado |
 |---|---|
 | Menú principal, Opciones, Créditos, Códice (136 personajes con retrato) | ✅ Nativo |
-| Campaña: 15 misiones con sus fechas, textos, personajes, música y elenco propio | ✅ Nativas como escenarios jugables (3 de conquista, 3 de resistencia, 9 con guion propio) |
+| Campaña: 15 misiones con sus fechas, textos, personajes, música y elenco propio | ✅ Nativas como escenarios jugables: las 15 con guion propio |
 | Historia de cada misión: intro con retratos, texto y voces del original; "Saltar historia" | ✅ Nativa (pantalla `story`) |
-| Guion de misión con eventos propios (pasos, objetivos, diálogos, oleadas, actores) | ✅ Motor `MissionScript` + guiones de m01, m02, m04, m05, m07, m08, m10, m11 y m12 |
+| Guion de misión con eventos propios (pasos, objetivos, diálogos, oleadas, actores) | ✅ Motor `MissionScript` + guiones de las 15 misiones |
 | Batalla RTS: mapa procedural, selección, órdenes, recolección, construcción, entrenamiento, combate, oleadas, victoria/derrota, minimapa | ✅ Nativo |
 | Audio: música (12 temas), efectos, voces de las 15 misiones y variantes (1501 clips del original) | ✅ Vía buses `Music` / `SFX` |
 | Progreso de campaña: misiones ganadas guardadas y marcadas en la campaña | ✅ `user://progress.cfg` |
 | Guardado de partida en curso, niebla de guerra, tecnologías, héroes, navegación | ⏳ Pendiente |
-| Guiones propios en las 6 misiones restantes (m03, mayo, m06, m09, curupayti, caseros) | ⏳ Pendiente: corren como escenarios genéricos de conquista o resistencia con su elenco, textos y arranque reales |
+| Guiones propios de cada misión (eventos, marcadores, diálogos, rendición o retirada) | ✅ 15 de 15: m01, m02, m03, mayo, m04, m05, m06, m07, m08, caseros, m09, curupayti, m10, m11 y m12 |
 
 ![Campaña](docs/screenshots/campaign.jpg)
 ![Historia de la misión](docs/screenshots/story.jpg)
@@ -84,10 +84,16 @@ godot/
     mission_scripts.gd           Registro de guiones por misión
     scripts/el_estrecho.gd       Guion de m01: cruz, motín amotinado, invierno, salida al estrecho
     scripts/santa_maria.gd       Guion de m02: hambre, oleada querandí y asedio con flechas de fuego, espera de Garay
+    scripts/agua_hirviendo.gd    Guion de m03: Retiro, Defensa del Cabildo y dos ataques ingleses
+    scripts/mayo.gd              Guion de mayo: Plaza llena, cuarteles ganados y Suipacha
     scripts/tierra_arrasada.gd   Guion de m04: Éxodo jujeño con Belgrano, vanguardia realista en el vado, llegada a Tucumán
     scripts/san_lorenzo.gd       Guion de m05: columna realista, carga, caída de San Martín, rescate de Cabral
+    scripts/guerra_gaucha.gd     Guion de m06: corral de Infernales, emboscada y defensa de Salta
     scripts/el_cruce.gd          Guion de m07: preparativos en el Plumerillo, cruce de los Andes y Chacabuco
     scripts/obligado.gd          Guion de m08: baterías, cañoneo y desembarco en la Vuelta de Obligado
+    scripts/caseros.gd           Guion de caseros: Pronunciamiento, Ejército Grande y batalla de Caseros
+    scripts/pan_y_carne.gd       Guion de m09: invierno galés, Rawson, capilla y primera cosecha con acequia
+    scripts/curupayti.gd         Guion de curupayti: asalto a la trinchera y repliegue con los heridos
     scripts/la_frontera.gd       Guion de m10: malón, zanja de Alsina, marcha de Roca y mástil en el río Negro
     scripts/la_fuga.gd           Guion de m11: preparativos de la fuga, balsa del Limay y fortín de la Confluencia
     scripts/granero_mundo.gd     Guion de m12: chacras y granero, cosecha, escuela y voto secreto
@@ -128,7 +134,7 @@ godot/
 
 ```bash
 npm run test:unit    # 25 checks puros, sin assets: rejilla/A*, economía, combate, oleadas (lo que corre CI)
-npm run test:smoke   # 185 checks con assets: contenido (18 escenarios, intros, voces y guardas históricas) + integración de batalla y guiones de 9 misiones
+npm run test:smoke   # 243 checks con assets: contenido (18 escenarios, intros, voces y guardas históricas) + integración de batalla y guiones de las 15 misiones
 npm test             # ambos (vía tools/run_tests.sh, con timeout y verificación de log)
 ```
 
@@ -158,7 +164,7 @@ Este repositorio es un port no oficial y no está afiliado al autor original. **
 
 ## Próximos pasos
 
-1. Escribir guiones propios para las 6 misiones que aún usan modos genéricos (m03, mayo, m06, m09, curupayti, caseros); las otras 9 ya tienen guion sobre `MissionScript`.
+1. Ampliar las pruebas de integración con rutas reales por misión (construcción, entrenamiento, movimiento y combate con órdenes normales, sin teletransportes ni bajas forzadas): ya hay rutas reales para m01, m05 y m07; el resto de los guiones se recorre con atajos de test.
 2. Tecnologías, héroes, niebla de guerra y guardado de partida en curso; voces de tropa y de historia ya están conectadas.
 3. Reducir la dependencia de las entidades con `BattleScreen` (hoy usan consultas de `battle.registry`/`battle.economy`/`battle.grid` a través de la pantalla).
 4. Preset de exportación a escritorio (Linux/Windows/macOS) y prueba de export real.
@@ -175,4 +181,4 @@ Siguiente iteración: se extrajeron `SelectionController` (selección por clic/c
 
 Última iteración: narrativa completa de las 15 misiones extraída del original (intro, líneas, elenco, música), pantalla nativa de historia con retratos, texto y las voces originales de cada línea, elenco y edificios entrenables por misión tomados de los datos originales, los 19 paquetes de voz convertidos (1501 clips) y progreso de campaña persistente con marca de misión completada.
 
-Guiones de misión: motor `MissionScript` por tick (pasos con objetivo, `exit`/`timeout`, watches, actores, spawn de grupos, win/lose) aplicado a 9 misiones (m01, m02, m04, m05, m07, m08, m10, m11, m12), con HUD de objetivo y diálogos, marcadores dorados de zona y pruebas de integración que recorren victoria y derrota. Los finales de guion conservan además el texto de cierre original de cada misión. El code review de Opus 5.6 endureció la base: victoria al cerrar el último paso, una sola transición por tick, caída/rescate de San Lorenzo por evento (Cabral muere al salvarlo), helpers compartidos, pruebas aisladas del guardado real y cobertura de todas las rutas de derrota. La revisión final agregó los edificios requeridos a cada plan (`required_buildings()`), corrigió el arranque de m05/m07/m11/m12, los finales de guion ahora muestran también el texto original de la campaña, y m12 aclara que votan los vecinos naturalizados.
+Guiones de misión: motor `MissionScript` por tick (pasos con objetivo, `exit`/`timeout`, watches, actores, spawn de grupos, win/lose, edificios de guion) aplicado a las 15 misiones de la campaña, con HUD de objetivo y diálogos, marcadores dorados de zona y pruebas de integración que recorren victoria y derrota. Los finales de guion conservan además el texto de cierre original de cada misión. Los edificios entrenables de cada misión respetan el elenco explícito (`player.trains`) en lugar de mezclar siempre las unidades por defecto del edificio. El code review de Opus 5.6 endureció la base: victoria al cerrar el último paso, una sola transición por tick, caída/rescate de San Lorenzo por evento (Cabral muere al salvarlo), helpers compartidos, pruebas aisladas del guardado real y cobertura de todas las rutas de derrota. La revisión final agregó los edificios requeridos a cada plan (`required_buildings()`), corrigió el arranque de m05/m07/m11/m12, los finales de guion ahora muestran también el texto original de la campaña, y m12 aclara que votan los vecinos naturalizados.

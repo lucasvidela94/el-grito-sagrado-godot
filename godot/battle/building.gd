@@ -48,8 +48,10 @@ func setup(owner_battle: BattleScreen, type_name: String, team_id: int, top_left
 	complete = built
 	hp = max_hp * (0.05 + 0.95 * progress)
 	drop_kinds = def.drop_kinds
-	for entry in def.trains:
-		trains.append(entry)
+	var custom_trains: bool = team_id == 1 and battle.scenario.player.trains.has(type_name)
+	if not custom_trains:
+		for entry in def.trains:
+			trains.append(entry)
 	for entry in battle.extra_trains(team, type_name):
 		if not trains.has(entry):
 			trains.append(entry)

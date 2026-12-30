@@ -189,6 +189,19 @@ func building_count(team_id: int, type_key: String, complete_only: bool = true) 
 		total += 1
 	return total
 
+func spawn_building(team_id: int, type_key: String, center: Vector2, radius: int = 10) -> Building:
+	var def: BuildingDef = GameData.building(type_key)
+	var base_cell := Vector2i(floori(center.x), floori(center.y)) - Vector2i(def.size / 2, def.size / 2)
+	for r in maxi(radius, 20):
+		for dx in range(-r, r + 1):
+			for dy in range(-r, r + 1):
+				if absi(dx) != r and absi(dy) != r:
+					continue
+				var cell := base_cell + Vector2i(dx, dy)
+				if battle.can_place(cell, def.size):
+					return battle.create_building(team_id, type_key, cell, true)
+	return null
+
 func units_in(team_id: int, point: Vector2, radius: float) -> Array[Unit]:
 	var out: Array[Unit] = []
 	for unit in battle.registry.units:
