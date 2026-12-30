@@ -11,10 +11,11 @@ const MUSIC_MAP := {
 const DEFAULT_BUILD := ["rancho", "cuartel", "fogon", "cruz", "palenque", "mangrullo"]
 const DEFAULT_WORKER := "aldeano"
 const MISSION_PLANS := {
-	"m01": {"mode": "survive", "duration": 150.0, "objective": "Sofocá el motín y sostené el campamento hasta que llegue el deshielo.",
-		"enemy_units": ["amotinado", "amotinado", "amotinado"], "wave_units": ["amotinado"]},
-	"m02": {"mode": "survive", "duration": 150.0, "objective": "Sobreviví al hambre y a los ataques querandíes: sostené el fuerte.",
-		"enemy_units": ["lancero", "arquero", "boleador"], "wave_units": ["lancero", "arquero", "incendiario", "boleador"]},
+	"m01": {"mode": "script", "script": "m01", "enemy_empty": true,
+		"objective": "Levantá una cruz en el campamento (20 de madera) y juntá víveres."},
+	"m02": {"mode": "script", "script": "m02", "enemy_empty": true,
+		"player_resources": {"c": 80.0, "m": 120.0, "p": 30.0, "l": 40.0},
+		"objective": "Pasá hambre: juntá 100 de comida en el fuerte."},
 	"m03": {"mode": "destroy", "objective": "Reconquistá Buenos Aires: expulsá a los ingleses de la ciudad.",
 		"enemy_units": ["casacaroja", "casacaroja", "highlander", "dragon"], "wave_units": ["casacaroja", "highlander", "dragon"]},
 	"mayo": {"mode": "destroy", "objective": "Sostené la Junta de Mayo y vencé a los realistas en Suipacha.",
@@ -141,6 +142,8 @@ static func _apply_plan(scenario: Scenario, id: String, narrative: Dictionary) -
 			scenario.player.build.append(str(building_id))
 	if plan.has("player_trains"):
 		scenario.player.trains = plan["player_trains"]
+	if plan.has("player_resources"):
+		scenario.player.resources = plan["player_resources"]
 	if plan.has("enemy_name"):
 		scenario.enemy.display_name = str(plan["enemy_name"])
 	if bool(plan.get("enemy_empty", false)):

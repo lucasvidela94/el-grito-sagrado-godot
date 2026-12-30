@@ -92,4 +92,8 @@ Fuentes históricas e institucionales (búsqueda Exa):
 
 A partir de la revisión de Opus 5.6 se agregó un motor de guiones por pasos (`godot/battle/mission_script.gd`): lista de pasos con objetivo, condición de cierre, timeout y `enter`; *watches* por tick; actores; `spawn_group`; `win`/`lose`. Cuando una misión tiene `script_id`, reemplaza las reglas por defecto (oleadas, cuenta regresiva, campamento). La HUD muestra el objetivo en curso y los diálogos.
 
-Primer guion: **m05 San Lorenzo** (`godot/battle/scripts/san_lorenzo.gd`), según el bosquejo de la revisión: 8 granaderos con San Martín y Cabral, sin base ni economía; una columna realista de 6 hombres marcha sobre el convento; si llega, se pierde; carga por sorpresa; cuando San Martín cae (45% de vida) hay 30 s para llevar a Cabral hasta él; luego se persigue a la columna; victoria al quebrarla. Diálogos y objetivo propios.
+Guiones escritos (los tres primeros del bosquejo de la revisión):
+
+- **m05 San Lorenzo** (`san_lorenzo.gd`): 8 granaderos con San Martín y Cabral, sin base ni economía; columna realista de 6 hombres marcha sobre el convento; si llega, se pierde; carga por sorpresa; cuando San Martín cae (45% de vida) hay 30 s para llevar a Cabral hasta él; luego se persigue a la columna; victoria al quebrarla.
+- **m01 El estrecho** (`el_estrecho.gd`): levantar una cruz, repelar el motín de los capitanes amotinados, pasar el invierno con una nueva oleada y salir al oeste hacia el estrecho; los aónikenk nunca son hostiles.
+- **m02 Santa María del Buen Aire** (`santa_maria.gd`): juntar víveres con raciones cortas, repelar la oleada querandí a pie, resistir el asedio con flecheros de fuego y aguantar hasta la refundación de Garay.

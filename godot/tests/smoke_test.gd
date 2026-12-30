@@ -80,8 +80,8 @@ func _test_content() -> void:
 	var last := Scenarios.campaign_mission(14)
 	check(last.player.units.has("inmigrante") and last.player.trains.has("campamento"), "m12 roster comes from mission data")
 	check(Scenarios.campaign_mission(10).player.trains.has("corral"), "m09 trains jinetes from its corral")
-	check(first.mode == "survive" and is_equal_approx(first.duration, 150.0), "m01 is a 150s survival scenario")
-	check(",".join(first.enemy.units) == "amotinado,amotinado,amotinado", "m01 enemy is only the mutineers")
+	check(first.mode == "script" and first.script_id == "m01" and first.enemy.buildings.is_empty(), "m01 runs the scripted El estrecho mission without an enemy base")
+	check(Scenarios.campaign_mission(1).mode == "script" and Scenarios.campaign_mission(1).script_id == "m02", "m02 runs the scripted Santa María del Buen Aire mission")
 	check(Scenarios.campaign_mission(2).enemy.units.has("casacaroja"), "m03 enemy fields British redcoats")
 	check(Scenarios.campaign_mission(5).script_id == "m05" and Scenarios.campaign_mission(5).player.units.has("sanmartin"), "m05 is a scripted San Lorenzo mission with San Martín and Cabral")
 	check(Scenarios.campaign_mission(8).enemy.units.has("infante_marina"), "m08 enemy is the Anglo-French marine landing")
@@ -113,7 +113,7 @@ func _test_content() -> void:
 			guard_errors.append(sc.id + ":no-enemy-camp")
 		if sc.mode != "destroy" and not sc.enemy.buildings.is_empty():
 			guard_errors.append(sc.id + ":enemy-base-in-non-destroy")
-	check(mode_counts["destroy"] == 5 and mode_counts["survive"] == 8 and mode_counts["reach"] == 1 and mode_counts["script"] == 1, "mission modes: 5 destroy, 8 survive, 1 reach, 1 script (%s)" % str(mode_counts))
+	check(mode_counts["destroy"] == 5 and mode_counts["survive"] == 6 and mode_counts["reach"] == 1 and mode_counts["script"] == 3, "mission modes: 5 destroy, 6 survive, 1 reach, 3 script (%s)" % str(mode_counts))
 	check(guard_errors.is_empty(), "enemy sides match original team-2 players and mission mode (%s)" % ", ".join(guard_errors.slice(0, 3)))
 
 func _check_scenario(scenario: Scenario, errors: Array[String]) -> void:
@@ -319,6 +319,8 @@ func _test_defeat() -> void:
 	battle.queue_free()
 	_test_survival()
 	_test_san_lorenzo()
+	_test_el_estrecho()
+	_test_santa_maria()
 
 func _test_survival() -> void:
 	print("integration: survival objective")
@@ -389,4 +391,70 @@ func _test_san_lorenzo() -> void:
 			enemy.take_damage(100000.0)
 	battle._process(0.05)
 	check(battle.finished and battle.hud.is_modal_open(), "m05 ends with victory when the column breaks")
+	battle.queue_free()
+
+func _test_el_estrecho() -> void:
+	print("integration: El estrecho mission script")
+	var battle := Control.new()
+	battle.set_script(load(BATTLE_SCRIPT))
+	battle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(battle)
+	battle.build({"scenario": Scenarios.campaign_mission(0), "auto_start": true})
+	battle.set_process(false)
+	check(battle.mission_script is ElEstrechoScript, "m01 loads ElEstrechoScript")
+	var guard := battle.mission_script as ElEstrechoScript
+	check(guard.current_step() != null and guard.current_step().id == &"cross", "m01 starts asking for a cross")
+	var cross_cell: Vector2i = battle.grid.nearest_open(Vector2i(int(battle.player_base.x) - 4, int(battle.player_base.y) + 2))
+	battle.pay(1, GameData.building("cruz").cost)
+	battle.create_building(1, "cruz", cross_cell, true)
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"mutiny" and guard.waves.size() == 4, "building the cross triggers the mutiny with four amotinados")
+	for enemy in guard.waves:
+		if is_instance_valid(enemy) and enemy.alive:
+			enemy.take_damage(100000.0)
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"winter" and guard.waves.size() == 3, "clearing the mutiny starts the winter wave")
+	for enemy in guard.waves:
+		if is_instance_valid(enemy) and enemy.alive:
+			enemy.take_damage(100000.0)
+	step(battle, 31.0, 0.1)
+	check(guard.current_step() != null and guard.current_step().id == &"strait", "surviving the winter advances to the strait")
+	var scout: Unit = null
+	for unit in battle.registry.units:
+		if is_instance_valid(unit) and unit.team == 1 and unit.alive:
+			scout = unit
+			break
+	scout.spot = guard.strait_point + Vector2(0.4, 0.0)
+	scout.position = Iso.project(scout.spot.x, scout.spot.y)
+	battle._process(0.05)
+	check(battle.finished and battle.hud.is_modal_open(), "reaching the strait wins the mission")
+	battle.queue_free()
+
+func _test_santa_maria() -> void:
+	print("integration: Santa María del Buen Aire mission script")
+	var battle := Control.new()
+	battle.set_script(load(BATTLE_SCRIPT))
+	battle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(battle)
+	battle.build({"scenario": Scenarios.campaign_mission(1), "auto_start": true})
+	battle.set_process(false)
+	check(battle.mission_script is SantaMariaScript, "m02 loads SantaMariaScript")
+	var guard := battle.mission_script as SantaMariaScript
+	check(guard.current_step() != null and guard.current_step().id == &"hunger", "m02 starts with the hunger objective")
+	check(int(round(battle.economy.amount(1, "c"))) == 80, "m02 starts with its scripted rations")
+	battle.economy.add(1, "c", 30.0)
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"raid" and guard.waves.size() == 3, "gathering food triggers the first Querandí raid")
+	for enemy in guard.waves:
+		if is_instance_valid(enemy) and enemy.alive:
+			enemy.take_damage(100000.0)
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"siege" and guard.waves.size() == 4, "clearing the raid triggers the fire-arrow siege")
+	for enemy in guard.waves:
+		if is_instance_valid(enemy) and enemy.alive:
+			enemy.take_damage(100000.0)
+	battle._process(0.05)
+	check(guard.current_step() != null and guard.current_step().id == &"stand", "clearing the siege advances to the final stand")
+	step(battle, 21.0, 0.1)
+	check(battle.finished and battle.hud.is_modal_open(), "holding the fort wins the mission")
 	battle.queue_free()
