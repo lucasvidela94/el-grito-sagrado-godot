@@ -30,6 +30,7 @@ for (const meta of campaign.CAMP) {
 	const mission = (await load(`missions/${meta.id}.js`)).default;
 	const players = (mission.players || []).map(p => ({
 		name: p.name || '',
+		team: p.team ?? null,
 		res: p.res || null,
 		popMax: p.popMax ?? null,
 		allow: p.allow || [],

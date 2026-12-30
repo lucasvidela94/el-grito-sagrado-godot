@@ -10,6 +10,39 @@ const MUSIC_MAP := {
 }
 const DEFAULT_BUILD := ["rancho", "cuartel", "fogon", "cruz", "palenque", "mangrullo"]
 const DEFAULT_WORKER := "aldeano"
+const MISSION_PLANS := {
+	"m01": {"mode": "survive", "duration": 150.0, "objective": "Sofocá el motín y sostené el campamento hasta que llegue el deshielo.",
+		"enemy_units": ["amotinado", "amotinado", "amotinado"], "wave_units": ["amotinado"]},
+	"m02": {"mode": "survive", "duration": 150.0, "objective": "Sobreviví al hambre y a los ataques querandíes: sostené el fuerte.",
+		"enemy_units": ["lancero", "arquero", "boleador"], "wave_units": ["lancero", "arquero", "incendiario", "boleador"]},
+	"m03": {"mode": "destroy", "objective": "Reconquistá Buenos Aires: expulsá a los ingleses de la ciudad.",
+		"enemy_units": ["casacaroja", "casacaroja", "highlander", "dragon"], "wave_units": ["casacaroja", "highlander", "dragon"]},
+	"mayo": {"mode": "destroy", "objective": "Sostené la Junta de Mayo y vencé a los realistas en Suipacha.",
+		"enemy_units": ["realista", "realistab", "realistac"], "wave_units": ["realista", "realistab"]},
+	"m04": {"mode": "survive", "duration": 150.0, "objective": "Cumplí el Éxodo: llevá a Jujuy a salvo y resistí hasta Tucumán.",
+		"enemy_units": ["realista", "realista", "realistac"], "wave_units": ["realista", "realistab", "realistac"]},
+	"m05": {"mode": "survive", "duration": 90.0, "objective": "La escuadrilla realista desembarca en San Lorenzo: frenala antes de que tome el convento.",
+		"enemy_units": ["realistab", "realista", "realista"], "wave_units": ["realistab", "realistac", "realista"]},
+	"m06": {"mode": "survive", "duration": 150.0, "objective": "Mantené la guerra gaucha: resistí el avance realista en Salta.",
+		"enemy_units": ["realista", "realistab", "realistac"], "wave_units": ["realista", "realistac"]},
+	"m07": {"mode": "destroy", "objective": "CruzÁ los Andes y tomá el campamento realista en Chacabuco.",
+		"enemy_units": ["realistab", "realista", "realistac"], "wave_units": ["realistab", "realistac"]},
+	"m08": {"mode": "survive", "duration": 120.0, "objective": "Defendé la Vuelta de Obligado: hacé pagar cara a la flota anglo-francesa.",
+		"enemy_units": ["infante_marina", "infante_marina", "infante_marina"], "wave_units": ["infante_marina"]},
+	"caseros": {"mode": "destroy", "objective": "Sumate al Ejército Grande y derrocá a Rosas en Caseros.",
+		"enemy_units": ["federal", "federal", "federalc"], "wave_units": ["federal", "federalc"]},
+	"m09": {"mode": "survive", "duration": 150.0, "enemy_name": "El desierto", "enemy_empty": true,
+		"objective": "Sin enemigos: sobreviví al primer invierno galés en Chubut: sembrá trigo y sostené la colonia.",
+		"enemy_units": [], "wave_units": []},
+	"curupayti": {"mode": "survive", "duration": 90.0, "objective": "Sostené el asalto aliado a Curupaytí y retirá a tu gente: la trinchera paraguaya resiste.",
+		"enemy_units": ["paraguayo", "paraguayoc", "paraguayo"], "wave_units": ["paraguayo", "paraguayoc"]},
+	"m10": {"mode": "destroy", "objective": "Avanzá con la frontera: quebrá las lanzas de Salinas Grandes.",
+		"enemy_units": ["weichafe", "weichafe", "boleadorc"], "wave_units": ["weichafe", "boleadorc"]},
+	"m11": {"mode": "reach", "exit_cell": [66, 10], "objective": "Escapá del cautiverio: llegá con tus hombres a la marca dorada del Limay.",
+		"enemy_units": ["weichafe", "boleadorc", "lancero"], "wave_units": ["weichafe", "boleadorc"]},
+	"m12": {"mode": "survive", "duration": 180.0, "objective": "Llevá a tu gente a la victoria: cosechá, construí y llegá al voto secreto.",
+		"enemy_units": ["gaucho", "gaucho"], "wave_units": ["gaucho"]},
+}
 
 static func campaign_mission(index: int) -> Scenario:
 	var missions: Array = GameData.missions
@@ -59,9 +92,6 @@ static func campaign_mission(index: int) -> Scenario:
 	scenario.enemy.color = Style.ENEMY_COLOR
 	for unit_id in base["enemy_units"]:
 		scenario.enemy.units.append(str(unit_id))
-	var enemy_buildings: Array = ["campamento", "palenque", "mangrullo"] if index == 0 else ["campamento", "palenque", "palenque", "mangrullo"]
-	for building_id in enemy_buildings:
-		scenario.enemy.buildings.append(str(building_id))
 	scenario.enemy.trains = base["enemy_trains"]
 	scenario.enemy.wave_interval = maxf(26.0, 46.0 - index * 1.2)
 	scenario.enemy.wave_size = 2 + index / 4
@@ -71,10 +101,49 @@ static func campaign_mission(index: int) -> Scenario:
 
 	if not narrative.is_empty():
 		_apply_narrative(scenario, narrative)
+	_apply_plan(scenario, id, narrative)
+	_apply_enemy_forces(scenario)
 	if id == "m01":
-		scenario.objective = "Sofocá el motín: destruí el campamento de los capitanes amotinados."
 		scenario.defeat_text = "El campamento de Magallanes cayó en manos de los amotinados."
 	return scenario
+
+static func _apply_enemy_forces(scenario: Scenario) -> void:
+	if scenario.mode != "destroy":
+		return
+	for building_id in ["campamento", "palenque", "palenque"]:
+		scenario.enemy.buildings.append(building_id)
+
+static func _apply_plan(scenario: Scenario, id: String, narrative: Dictionary) -> void:
+	var plan: Dictionary = MISSION_PLANS.get(id, {})
+	if plan.is_empty():
+		return
+	scenario.mode = str(plan.get("mode", "destroy"))
+	scenario.duration = float(plan.get("duration", 0.0))
+	scenario.objective = str(plan.get("objective", scenario.objective))
+	if plan.has("exit_cell"):
+		var exit_pair: Array = plan["exit_cell"]
+		scenario.exit_cell = Vector2i(int(exit_pair[0]), int(exit_pair[1]))
+	if plan.has("enemy_name"):
+		scenario.enemy.display_name = str(plan["enemy_name"])
+	if bool(plan.get("enemy_empty", false)):
+		scenario.enemy.units.clear()
+		scenario.enemy.wave_units.clear()
+		scenario.enemy.buildings.clear()
+	if plan.has("enemy_units"):
+		scenario.enemy.units.clear()
+		for unit_id in plan["enemy_units"]:
+			scenario.enemy.units.append(str(unit_id))
+	if plan.has("wave_units"):
+		scenario.enemy.wave_units.clear()
+		for unit_id in plan["wave_units"]:
+			scenario.enemy.wave_units.append(str(unit_id))
+	if plan.has("enemy_name_index"):
+		var players: Array = narrative.get("players", [])
+		var index: int = int(plan["enemy_name_index"])
+		if index >= 0 and index < players.size():
+			var enemy_name := str(players[index].get("name", ""))
+			if enemy_name != "":
+				scenario.enemy.display_name = enemy_name
 
 static func skirmish(difficulty: int) -> Scenario:
 	var level := clampi(difficulty, 0, 2)

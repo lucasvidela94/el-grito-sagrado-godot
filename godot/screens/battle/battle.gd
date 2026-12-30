@@ -43,6 +43,8 @@ var running := false
 var paused := false
 var finished := false
 var elapsed := 0.0
+var countdown := 0.0
+var exit_spot := Vector2(-1.0, -1.0)
 var stats := {"kills": 0, "losses": 0, "built": 0}
 var rng := RandomNumberGenerator.new()
 var _biome := "pampa"
@@ -82,6 +84,8 @@ func build(args: Dictionary) -> void:
 	hud.setup(self, scenario)
 	waves.configure(scenario.enemy)
 	MapGenerator.new(self, scenario).populate(scenario)
+	if scenario.mode == "reach":
+		_setup_exit_beacon()
 	camera.configure(float(map_size), Iso.project(player_base.x, player_base.y))
 	if bool(args.get("auto_start", false)):
 		_begin()
@@ -114,9 +118,24 @@ func _dev_demo() -> void:
 	for candidate in military:
 		(candidate as Unit).order_move(enemy_base + Vector2(0.0, 2.5), true)
 
+func _setup_exit_beacon() -> void:
+	var cell: Vector2i = grid.nearest_open(scenario.exit_cell, 10)
+	if cell.x < 0:
+		cell = scenario.exit_cell
+	exit_spot = Vector2(cell.x + 0.5, cell.y + 0.5)
+	var beacon := Sprite2D.new()
+	var frame: Dictionary = SheetAnim.still_frame("cruz")
+	beacon.texture = frame.get("texture")
+	beacon.offset = frame.get("offset", Vector2.ZERO)
+	beacon.position = Iso.project(exit_spot.x, exit_spot.y)
+	beacon.modulate = Color(1.0, 0.84, 0.35, 0.95)
+	entities.add_child(beacon)
+	overlay.add_marker(beacon.position, Style.GOLD)
+
 func _begin() -> void:
 	hud.close_modal()
 	running = true
+	countdown = scenario.duration if scenario.mode == "survive" else 0.0
 	Audio.play_music(scenario.music)
 	Audio.sfx("objetivo", 0.7)
 	hud.show_banner(scenario.objective, 3.2)
@@ -273,7 +292,7 @@ func on_building_died(building: Building) -> void:
 	registry.remove_building(building)
 	selection.forget_building(building)
 	Audio.sfx("derrumbe", 0.6)
-	if building == enemy_camp:
+	if building == enemy_camp and scenario.mode == "destroy":
 		_finish(true)
 	elif building == player_camp:
 		_finish(false)
@@ -328,7 +347,7 @@ func start_placement(type_key: String) -> void:
 	placement.start(type_key)
 
 func _spawn_wave() -> void:
-	if finished or enemy_camp == null or not waves.active():
+	if finished or not waves.active():
 		return
 	if registry.alive_count(2) > 40:
 		return
@@ -505,6 +524,15 @@ func _process(delta: float) -> void:
 		registry.tick_buildings(delta)
 		if waves.advance(delta):
 			_spawn_wave()
+		if scenario.mode == "survive":
+			countdown = maxf(0.0, countdown - delta)
+			if countdown <= 0.0:
+				_finish(true)
+		elif scenario.mode == "reach" and exit_spot.x >= 0.0:
+			for unit in registry.units:
+				if is_instance_valid(unit) and unit.alive and unit.team == 1 and unit.spot.distance_to(exit_spot) <= 1.4:
+					_finish(true)
+					break
 		if placement.active():
 			placement.update_ghost()
 	if hud != null:

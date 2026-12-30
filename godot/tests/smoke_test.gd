@@ -80,6 +80,41 @@ func _test_content() -> void:
 	var last := Scenarios.campaign_mission(14)
 	check(last.player.units.has("inmigrante") and last.player.trains.has("campamento"), "m12 roster comes from mission data")
 	check(Scenarios.campaign_mission(10).player.trains.has("corral"), "m09 trains jinetes from its corral")
+	check(first.mode == "survive" and is_equal_approx(first.duration, 150.0), "m01 is a 150s survival scenario")
+	check(",".join(first.enemy.units) == "amotinado,amotinado,amotinado", "m01 enemy is only the mutineers")
+	check(Scenarios.campaign_mission(2).enemy.units.has("casacaroja"), "m03 enemy fields British redcoats")
+	check(Scenarios.campaign_mission(5).enemy.units.has("realistab") and not Scenarios.campaign_mission(5).enemy.units.has("infante_marina"), "m05 enemy is the royalist landing party")
+	check(Scenarios.campaign_mission(8).enemy.units.has("infante_marina"), "m08 enemy is the Anglo-French marine landing")
+	check(Scenarios.campaign_mission(11).enemy.units.has("paraguayo"), "curupayti enemy fields Paraguayan infantry")
+	check(",".join(Scenarios.campaign_mission(12).enemy.units) == "weichafe,weichafe,boleadorc", "m10 enemy fields Salinas Grandes lancers and boleros")
+	check(Scenarios.campaign_mission(13).mode == "reach" and Scenarios.campaign_mission(13).exit_cell == Vector2i(66, 10), "m11 is a reach-the-exit mission")
+	check(",".join(Scenarios.campaign_mission(14).enemy.units) == "gaucho,gaucho", "m12 enemy fields only gauchos")
+	var m09 := Scenarios.campaign_mission(10)
+	check(m09.enemy.display_name == "El desierto" and m09.enemy.units.is_empty() and m09.enemy.wave_units.is_empty() and m09.enemy.buildings.is_empty(), "m09 has no enemy army or base")
+	var mode_counts := {"destroy": 0, "survive": 0, "reach": 0}
+	var guard_errors: Array[String] = []
+	for index in GameData.missions.size():
+		var sc := Scenarios.campaign_mission(index)
+		mode_counts[sc.mode] = int(mode_counts.get(sc.mode, 0)) + 1
+		var narrative: Dictionary = GameData.missions_narrative.get(sc.id, {})
+		var team2_names: Array[String] = []
+		for player in narrative.get("players", []):
+			if int(player.get("team", 1)) == 2:
+				team2_names.append(str(player.get("name", "")))
+		if team2_names.is_empty():
+			if not sc.enemy.units.is_empty() or not sc.enemy.wave_units.is_empty() or not sc.enemy.buildings.is_empty():
+				guard_errors.append(sc.id + ":enemy-without-team2")
+		else:
+			if not team2_names.has(sc.enemy.display_name):
+				guard_errors.append(sc.id + ":name:" + sc.enemy.display_name)
+			if sc.enemy.units.is_empty() and sc.enemy.wave_units.is_empty():
+				guard_errors.append(sc.id + ":no-enemy-troops")
+		if sc.mode == "destroy" and not sc.enemy.buildings.has("campamento"):
+			guard_errors.append(sc.id + ":no-enemy-camp")
+		if sc.mode != "destroy" and not sc.enemy.buildings.is_empty():
+			guard_errors.append(sc.id + ":enemy-base-in-non-destroy")
+	check(mode_counts["destroy"] == 5 and mode_counts["survive"] == 9 and mode_counts["reach"] == 1, "mission modes: 5 destroy, 9 survive, 1 reach (%s)" % str(mode_counts))
+	check(guard_errors.is_empty(), "enemy sides match original team-2 players and mission mode (%s)" % ", ".join(guard_errors.slice(0, 3)))
 
 func _check_scenario(scenario: Scenario, errors: Array[String]) -> void:
 	if GameData.clips.is_empty():
@@ -107,9 +142,10 @@ func _test_battle() -> void:
 	add_child(battle)
 	battle.build({"scenario": Scenarios.campaign_mission(0), "auto_start": true})
 	battle.set_process(false)
+	battle.countdown = 9999.0
 	check(battle.map_size == 76, "map size 76")
 	check(player_unit_count(battle) == 6, "6 starting player units")
-	check(battle.player_camp != null and battle.enemy_camp != null, "both camps placed")
+	check(battle.player_camp != null and battle.enemy_camp == null, "player camp placed and survival mission has no enemy base")
 	check(battle.nodes.size() > 80, "resources scattered (%d)" % battle.nodes.size())
 	check(battle.pop_cap(1) >= 10, "pop cap includes camp")
 	check(int(battle.economy.amount(1, "c")) == 80 and int(battle.economy.amount(1, "m")) == 140, "starting resources")
@@ -212,7 +248,7 @@ func _test_walled_target() -> void:
 	battle.set_script(load(BATTLE_SCRIPT))
 	battle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(battle)
-	battle.build({"scenario": Scenarios.campaign_mission(0), "auto_start": true})
+	battle.build({"scenario": Scenarios.campaign_mission(2), "auto_start": true})
 	battle.set_process(false)
 	var probe: Unit = battle.spawn_unit(2, "amotinado", battle.player_base + Vector2(2.5, 3.0))
 	var probe_far: Unit = battle.spawn_unit(2, "amotinado", battle.player_base + Vector2(5.5, 4.5))
@@ -262,8 +298,8 @@ func _test_walled_target() -> void:
 	battle.enemy_camp.take_damage(100000.0)
 	check(battle.finished, "destroying the enemy camp ends the battle")
 	check(battle.hud.is_modal_open(), "victory modal is shown")
-	check(Progress.is_won("m01"), "winning a campaign mission marks it as won")
-	Progress.won.erase("m01")
+	check(Progress.is_won("m03"), "winning a campaign mission marks it as won")
+	Progress.won.erase("m03")
 	Progress.save_progress()
 	battle.queue_free()
 	await get_tree().process_frame
@@ -280,4 +316,43 @@ func _test_defeat() -> void:
 	battle.player_camp.take_damage(100000.0)
 	check(battle.finished, "losing the player camp ends the battle")
 	check(battle.hud.is_modal_open(), "defeat modal is shown")
+	battle.queue_free()
+	_test_survival()
+
+func _test_survival() -> void:
+	print("integration: survival objective")
+	var scenario := Scenarios.skirmish(0)
+	scenario.mode = "survive"
+	scenario.duration = 1.5
+	var battle := Control.new()
+	battle.set_script(load(BATTLE_SCRIPT))
+	battle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(battle)
+	battle.build({"scenario": scenario, "auto_start": true})
+	battle.set_process(false)
+	step(battle, 0.4)
+	check(not battle.finished and battle.countdown > 0.0, "countdown runs during a survival mission (%.2f)" % battle.countdown)
+	if battle.enemy_camp != null:
+		battle.enemy_camp.take_damage(100000.0)
+		check(not battle.finished, "destroying the enemy camp does not end a survival mission")
+	step(battle, 1.3)
+	check(battle.finished and battle.hud.is_modal_open(), "survival mission ends with victory when time runs out")
+	_test_reach()
+	battle.queue_free()
+
+func _test_reach() -> void:
+	print("integration: reach objective")
+	var scenario := Scenarios.campaign_mission(13)
+	scenario.enemy.wave_units.clear()
+	var battle := Control.new()
+	battle.set_script(load(BATTLE_SCRIPT))
+	battle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(battle)
+	battle.build({"scenario": scenario, "auto_start": true})
+	battle.set_process(false)
+	var runner: Unit = battle.spawn_unit(1, "aldeano", battle.exit_spot)
+	check(battle.scenario.mode == "reach" and battle.exit_spot.x >= 0.0, "reach mission has an exit mark")
+	battle._process(0.05)
+	check(battle.finished and battle.hud.is_modal_open(), "reaching the exit mark wins the mission")
+	runner.queue_free()
 	battle.queue_free()

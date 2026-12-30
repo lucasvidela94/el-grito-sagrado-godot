@@ -13,7 +13,7 @@ Nada de WebView ni de navegador en tiempo de ejecución: la interfaz, el mapa, l
 | Área | Estado |
 |---|---|
 | Menú principal, Opciones, Créditos, Códice (136 personajes con retrato) | ✅ Nativo |
-| Campaña: 15 misiones con sus fechas, textos, personajes, música y elenco propio | ✅ Nativas como escenarios jugables |
+| Campaña: 15 misiones con sus fechas, textos, personajes, música y elenco propio | ✅ Nativas como escenarios jugables (5 de conquista, 9 de resistencia, 1 de escape) |
 | Historia de cada misión: intro con retratos, texto y voces del original; "Saltar historia" | ✅ Nativa (pantalla `story`) |
 | Batalla RTS: mapa procedural, selección, órdenes, recolección, construcción, entrenamiento, combate, oleadas, victoria/derrota, minimapa | ✅ Nativo |
 | Audio: música (12 temas), efectos, voces de las 15 misiones y variantes (1501 clips del original) | ✅ Vía buses `Music` / `SFX` |
@@ -116,7 +116,7 @@ godot/
 
 ```bash
 npm run test:unit    # 25 checks puros, sin assets: rejilla/A*, economía, combate, oleadas (lo que corre CI)
-npm run test:smoke   # 57 checks con assets: contenido (18 escenarios, intros y voces) + integración de batalla
+npm run test:smoke   # 74 checks con assets: contenido (18 escenarios, intros, voces y guardas históricas) + integración de batalla
 npm test             # ambos (vía tools/run_tests.sh, con timeout y verificación de log)
 ```
 
@@ -146,7 +146,7 @@ Este repositorio es un port no oficial y no está afiliado al autor original. **
 
 ## Próximos pasos
 
-1. Portar los guiones propios de las misiones (eventos, mapas históricos, objetivos y diálogos internos) sobre el motor de escenarios actual.
+1. Portar los guiones propios de las misiones (eventos, mapas históricos, objetivos y diálogos internos) sobre el motor de escenarios actual; ver `docs/research/historical-audit.md`.
 2. Tecnologías, héroes, niebla de guerra y guardado de partida en curso; voces de tropa y de historia ya están conectadas.
 3. Reducir la dependencia de las entidades con `BattleScreen` (hoy usan consultas de `battle.registry`/`battle.economy`/`battle.grid` a través de la pantalla).
 4. Preset de exportación a escritorio (Linux/Windows/macOS) y prueba de export real.

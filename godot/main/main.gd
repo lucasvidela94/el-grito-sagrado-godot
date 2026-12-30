@@ -56,7 +56,7 @@ func _open_dev_screen() -> void:
 	var demo := _dev.has("demo")
 	match str(_dev.get("goto", "")):
 		"battle":
-			_swap("battle", {"scenario": Scenarios.campaign_mission(0), "auto_start": auto_start, "demo": demo})
+			_swap("battle", {"scenario": Scenarios.campaign_mission(int(_dev.get("mission", "0"))), "auto_start": auto_start, "demo": demo})
 		"skirmish":
 			_swap("battle", {"scenario": Scenarios.skirmish(1), "auto_start": auto_start, "demo": demo})
 		"story":

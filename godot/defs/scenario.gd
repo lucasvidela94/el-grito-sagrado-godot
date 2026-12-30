@@ -33,6 +33,9 @@ var defeat_text := ""
 var intro_lines: Array[Dictionary] = []
 var difficulty := 0
 var difficulty_name := ""
+var mode := "destroy"
+var duration := 0.0
+var exit_cell := Vector2i(-1, -1)
 var player := Side.new()
 var enemy := Side.new()
 
@@ -44,3 +47,6 @@ func intro_texts() -> Array[String]:
 	for entry in intro_lines:
 		out.append(str(entry.get("text", "")))
 	return out
+
+func is_survival() -> bool:
+	return mode == "survive"

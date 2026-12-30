@@ -11,6 +11,7 @@ var bottom_panel: PanelContainer
 var modal_layer: Control
 var banner: Label
 var title_label: Label
+var timer_label: Label
 var pop_label: Label
 var resource_labels: Dictionary = {}
 var selection_name: Label
@@ -56,6 +57,10 @@ func _build_top_bar() -> void:
 		var year_label := Style.label(year_text, 18, Style.MUTED, "italic")
 		year_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(year_label)
+	timer_label = Style.label("", 21, Style.GOLD, "bold")
+	timer_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	timer_label.visible = false
+	row.add_child(timer_label)
 	row.add_child(Style.spacer(true))
 	for key in ["c", "m", "p", "l"]:
 		var chip := Style.label("", 20, RESOURCE_COLORS.get(key, Style.CREAM), "bold")
@@ -135,6 +140,15 @@ func refresh(delta: float) -> void:
 		var res_label: Label = resource_labels[key]
 		res_label.text = "%s %d" % [GameData.resource_name(key), int(resources.get(key, 0.0))]
 	pop_label.text = "Población %d/%d" % [battle.pop_used(1), battle.pop_cap(1)]
+	if battle.scenario.mode == "survive":
+		timer_label.visible = true
+		var remaining: int = int(ceil(battle.countdown))
+		timer_label.text = "Resistí %d:%02d" % [remaining / 60, remaining % 60]
+	elif battle.scenario.mode == "reach":
+		timer_label.visible = true
+		timer_label.text = "Llegá a la marca"
+	else:
+		timer_label.visible = false
 	_update_selection_text()
 	_actions_timer -= delta
 	if _actions_timer <= 0.0:

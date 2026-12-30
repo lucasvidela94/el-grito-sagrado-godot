@@ -13,7 +13,8 @@
     "theme": "godot --headless --path godot res://ui/theme_builder.tscn",
     "test": "bash tools/run_tests.sh all",
     "test:unit": "bash tools/run_tests.sh unit",
-    "test:smoke": "bash tools/run_tests.sh smoke"
+    "test:smoke": "bash tools/run_tests.sh smoke",
+    "research:wiki": "node tools/research_wiki.mjs"
   },
   "engines": {
     "node": ">=20.11"
