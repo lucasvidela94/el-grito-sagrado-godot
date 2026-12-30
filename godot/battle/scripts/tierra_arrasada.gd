@@ -22,8 +22,8 @@ func build() -> void:
 	belgrano = actor("belgrano")
 	add_step(&"leave", "Cargá la caravana: juntá 220 de comida y llevá a Belgrano a la salida (marca dorada).", _say_leave, _caravan_ready)
 	add_step(&"vado", "Abrí el vado del Pasaje: repelé la vanguardia realista.", _spawn_vanguard, _wave_cleared)
-	add_step(&"tucuman", "Llegá con Belgrano a Tucumán (marca dorada al este).", _say_tucuman, _reached_tucuman)
-	watch(camp_lost, _on_camp_lost)
+	add_step(&"tucuman", "Llegá con Belgrano y su escolta a Tucumán (marca dorada al este).", _say_tucuman, _reached_tucuman)
+	watch(func() -> bool: return current_step() != null and current_step().id == &"leave" and camp_lost(), _on_camp_lost)
 	watch(players_wiped, _on_wiped)
 	watch(func() -> bool: return not is_alive(belgrano), _on_belgrano_dead)
 
@@ -51,7 +51,9 @@ func _say_tucuman() -> void:
 	say("Belgrano", "Si usted se va, Tucumán pelea igual, pero pelea sola. Nos quedamos.")
 
 func _reached_tucuman() -> bool:
-	return is_alive(belgrano) and belgrano.spot.distance_to(tucuman_point) <= TUCUMAN_RADIUS
+	if not is_alive(belgrano) or belgrano.spot.distance_to(tucuman_point) > TUCUMAN_RADIUS:
+		return false
+	return units_in(1, tucuman_point, TUCUMAN_RADIUS + 1.2).size() >= 3
 
 func _on_camp_lost() -> void:
 	lose("El campamento cayó: sin base, el Éxodo se deshace en el camino.")

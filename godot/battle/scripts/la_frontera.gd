@@ -8,10 +8,13 @@ const ZANJAS_NEEDED := 3
 const RIVER_OFFSET := Vector2(-13.0, 7.0)
 const RIVER_RADIUS := 3.6
 const FLAG_RADIUS := 5.5
+const FLAG_SECONDS := 2.0
+const MALON_DELAY := 12.0
 
 var waves: Array[Unit] = []
 var river_point := Vector2.ZERO
 var roca: Unit = null
+var malon_launched := false
 
 func build() -> void:
 	victory_text = "La columna llegó al río Negro y plantó el mástil: la frontera quedó atrás."
@@ -23,7 +26,21 @@ func build() -> void:
 	add_step(&"flag", "Plantá un mástil en la orilla del río Negro para izar la bandera.", _say_flag, _flag_planted)
 	watch(camp_lost, _on_camp_lost)
 	watch(players_wiped, _on_wiped)
-	watch(func() -> bool: return current_step() != null and current_step().id == &"river" and not is_alive(roca), _on_roca_dead)
+	watch(func() -> bool: return current_step() != null and (current_step().id == &"river" or current_step().id == &"flag") and not is_alive(roca), _on_roca_dead)
+
+func required_buildings() -> Array[String]:
+	return ["zanja", "mastil"]
+
+func tick(delta: float) -> void:
+	super.tick(delta)
+	if finished or not started:
+		return
+	if current_step() != null and current_step().id == &"malon" and not malon_launched and step_time >= MALON_DELAY:
+		malon_launched = true
+		for enemy in waves:
+			if is_instance_valid(enemy) and enemy.alive:
+				enemy.order_move(battle.player_base, true)
+		say("Carmen", "¡Polvareda al oeste! ¡Vienen de a caballo, mi sargento!")
 
 func enemy_roster() -> Array[String]:
 	var roster: Array[String] = []
@@ -32,10 +49,9 @@ func enemy_roster() -> Array[String]:
 	return roster
 
 func _say_malon() -> void:
-	waves = spawn_group(2, MALON, battle.player_base + Vector2(9.0, -3.0), 2.0)
-	for enemy in waves:
-		enemy.order_move(battle.player_base, true)
-	say("Carmen", "¡A las vacas! ¡Cortales el camino antes de que agarren la rastrillada!")
+	malon_launched = false
+	waves = spawn_group(2, MALON, battle.player_base + Vector2(14.0, -4.0), 2.0)
+	say("Carmen", "A ver, criaturas, formen. Somos cuatro gatos, tres fusiles que andan y catorce vacas.")
 
 func _malon_cleared() -> bool:
 	return wave_cleared(waves)
@@ -68,6 +84,8 @@ func _say_flag() -> void:
 	say("Roca", "Planten el mástil. Mañana, con el sol, todos de frente al río.")
 
 func _flag_planted() -> bool:
+	if step_time < FLAG_SECONDS:
+		return false
 	for building in battle.registry.buildings:
 		if not is_instance_valid(building) or not building.alive or building.team != 1:
 			continue

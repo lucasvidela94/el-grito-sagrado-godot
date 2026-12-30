@@ -22,6 +22,9 @@ func build() -> void:
 	watch(camp_lost, _on_camp_lost)
 	watch(players_wiped, _on_wiped)
 
+func required_buildings() -> Array[String]:
+	return ["cruz"]
+
 func enemy_roster() -> Array[String]:
 	var roster: Array[String] = []
 	roster.append_array(MUTINEERS)

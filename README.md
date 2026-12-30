@@ -128,7 +128,7 @@ godot/
 
 ```bash
 npm run test:unit    # 25 checks puros, sin assets: rejilla/A*, economía, combate, oleadas (lo que corre CI)
-npm run test:smoke   # 160 checks con assets: contenido (18 escenarios, intros, voces y guardas históricas) + integración de batalla y guiones de 9 misiones
+npm run test:smoke   # 185 checks con assets: contenido (18 escenarios, intros, voces y guardas históricas) + integración de batalla y guiones de 9 misiones
 npm test             # ambos (vía tools/run_tests.sh, con timeout y verificación de log)
 ```
 
@@ -165,7 +165,7 @@ Este repositorio es un port no oficial y no está afiliado al autor original. **
 
 ## Auditoría
 
-La arquitectura se validó con tres rondas de revisión por pares de solo lectura (parley con Claude Code · Opus 5.6, conversación `cnv_9b49cfe05ad6d165`): diseño previo a la reestructuración, auditoría posterior y code review final sobre el código.
+La arquitectura se validó con rondas de revisión por pares de solo lectura (parley con Claude Code · Opus 5.6, conversación `cnv_9b49cfe05ad6d165`): diseño previo a la reestructuración, auditoría histórica, code review del motor `MissionScript` y revisión final de los 9 guiones.
 
 Correcciones salidas de la auditoría: separación de autoloads, datos tipados (`UnitDef`, `BuildingDef`, `NodeDef`, `Scenario`), servicios extraídos (`BattleGrid`, `Economy`, `Combat`, `WaveDirector`, `BattleCamera`, `EntityRegistry`, `MapGenerator`), tema centralizado, escenas `.tscn` por pantalla, `Unit` con enums `State`/`Order` y señales `died`/`attacked`, y pruebas separadas puras (CI) e integración.
 
@@ -175,4 +175,4 @@ Siguiente iteración: se extrajeron `SelectionController` (selección por clic/c
 
 Última iteración: narrativa completa de las 15 misiones extraída del original (intro, líneas, elenco, música), pantalla nativa de historia con retratos, texto y las voces originales de cada línea, elenco y edificios entrenables por misión tomados de los datos originales, los 19 paquetes de voz convertidos (1501 clips) y progreso de campaña persistente con marca de misión completada.
 
-Guiones de misión: motor `MissionScript` por tick (pasos con objetivo, `exit`/`timeout`, watches, actores, spawn de grupos, win/lose) aplicado a 9 misiones (m01, m02, m04, m05, m07, m08, m10, m11, m12), con HUD de objetivo y diálogos, marcadores dorados de zona y pruebas de integración que recorren victoria y derrota. El code review de Opus 5.6 endureció la base: victoria al cerrar el último paso, una sola transición por tick, caída/rescate de San Lorenzo por evento, helpers compartidos, pruebas aisladas del guardado real y cobertura de todas las rutas de derrota.
+Guiones de misión: motor `MissionScript` por tick (pasos con objetivo, `exit`/`timeout`, watches, actores, spawn de grupos, win/lose) aplicado a 9 misiones (m01, m02, m04, m05, m07, m08, m10, m11, m12), con HUD de objetivo y diálogos, marcadores dorados de zona y pruebas de integración que recorren victoria y derrota. Los finales de guion conservan además el texto de cierre original de cada misión. El code review de Opus 5.6 endureció la base: victoria al cerrar el último paso, una sola transición por tick, caída/rescate de San Lorenzo por evento (Cabral muere al salvarlo), helpers compartidos, pruebas aisladas del guardado real y cobertura de todas las rutas de derrota. La revisión final agregó los edificios requeridos a cada plan (`required_buildings()`), corrigió el arranque de m05/m07/m11/m12, los finales de guion ahora muestran también el texto original de la campaña, y m12 aclara que votan los vecinos naturalizados.

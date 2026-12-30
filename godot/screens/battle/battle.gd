@@ -126,9 +126,9 @@ func _dev_demo() -> void:
 	for candidate in military:
 		(candidate as Unit).order_move(enemy_base + Vector2(0.0, 2.5), true)
 
-func add_beacon(point: Vector2, color: Color = Style.GOLD) -> Sprite2D:
+func add_beacon(point: Vector2, color: Color = Style.GOLD, sprite_key: String = "cruz") -> Sprite2D:
 	var beacon := Sprite2D.new()
-	var frame: Dictionary = SheetAnim.still_frame("cruz")
+	var frame: Dictionary = SheetAnim.still_frame(sprite_key)
 	beacon.texture = frame.get("texture")
 	beacon.offset = frame.get("offset", Vector2.ZERO)
 	beacon.position = Iso.project(point.x, point.y)

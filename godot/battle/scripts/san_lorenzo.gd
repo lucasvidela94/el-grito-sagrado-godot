@@ -33,8 +33,8 @@ func build() -> void:
 	enemies = spawn_group(2, COLUMN, convent + COLUMN_OFFSET, 1.8)
 	for enemy in enemies:
 		enemy.order_move(convent, true)
-	add_step(&"wait", "Esperá el desembarco realista frente al convento.", Callable(), _column_close)
-	add_step(&"charge", "Cargá por sorpresa: ordená atacar a la columna realista.", _say_charge, _player_engaged)
+	add_step(&"wait", "Esperá el desembarco realista frente al convento.", Callable(), _wait_done)
+	add_step(&"charge", "Cargá por sorpresa: ordená atacar a la columna realista.", _say_charge, _charge_done)
 	add_step(&"fight", "Desbandá a la columna realista.", Callable(), _all_enemies_down)
 	add_step(&"rescue", "¡San Martín cayó! Llevá a Cabral hasta él antes de que sea tarde.", Callable(), _cabral_arrived, RESCUE_SECONDS, _rescue_failed, _on_rescued)
 	add_step(&"pursue", "Perseguí a la escuadrilla hasta el barranco.", _order_charge, _all_enemies_down)
@@ -47,6 +47,9 @@ func tick(delta: float) -> void:
 	super.tick(delta)
 	if finished or not started:
 		return
+	var step := current_step()
+	if step != null and (step.id == &"wait" or step.id == &"charge"):
+		_hold_fire()
 	if _enemy_holds_convent():
 		convent_pressure += delta
 		if convent_pressure >= CONVENT_HOLD_SECONDS:
@@ -76,9 +79,19 @@ func _column_close() -> bool:
 			return true
 	return false
 
+func _wait_done() -> bool:
+	return _column_close() or _player_engaged() or _all_enemies_down()
+
+func _charge_done() -> bool:
+	return _player_engaged() or _all_enemies_down()
+
+func _hold_fire() -> void:
+	for unit in alive_units(1):
+		unit.think_timer = maxf(unit.think_timer, 1.0)
+
 func _player_engaged() -> bool:
 	for unit in alive_units(1):
-		if unit.order == Unit.Order.ATTACK:
+		if unit.order == Unit.Order.ATTACK and not unit.order_auto:
 			return true
 	for enemy in enemies:
 		if is_instance_valid(enemy) and enemy.alive and enemy.hp < enemy.max_hp:
@@ -126,6 +139,9 @@ func _on_rescued() -> void:
 		san_martin.hp = san_martin.max_hp
 		san_martin.queue_redraw()
 	say("San Martín", "¡Sigan adelante, granaderos! ¡La victoria es nuestra!")
+	say("Cabral", "Muero contento, hemos batido al enemigo.")
+	if is_alive(cabral):
+		cabral.take_damage(cabral.max_hp + 1000.0)
 
 func _on_san_martin_dead() -> void:
 	lose("San Martín murió en San Lorenzo.")

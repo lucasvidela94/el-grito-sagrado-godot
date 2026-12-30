@@ -26,6 +26,9 @@ func build() -> void:
 	watch(func() -> bool: return not is_alive(san_martin), _on_san_martin_dead)
 	watch(func() -> bool: return not is_alive(ohiggins), _on_ohiggins_dead)
 
+func required_buildings() -> Array[String]:
+	return ["mastil"]
+
 func enemy_roster() -> Array[String]:
 	return ARMY.duplicate()
 
@@ -50,7 +53,7 @@ func _column_at_pass() -> bool:
 
 func _say_chacabuco() -> void:
 	say("San Martín", "Maroto está al pie de la cuesta. Los dos juntos; si va uno solo, lo muelen.")
-	enemies = spawn_group(2, ARMY, pass_point + Vector2(5.0, 4.0), 2.0)
+	enemies = spawn_group(2, ARMY, pass_point + Vector2(-4.0, -5.0), 2.0)
 	for enemy in enemies:
 		enemy.order_move(pass_point, true)
 

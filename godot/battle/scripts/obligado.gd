@@ -8,6 +8,7 @@ const BATTERIES_NEEDED := 3
 const BARRAGE_SECONDS := 28.0
 const SECOND_WAVE_AT := 12.0
 const RIVER_OFFSET := Vector2(9.0, -1.0)
+const BATTERY_RADIUS := 7.0
 
 var waves: Array[Unit] = []
 var batteries_line := Vector2.ZERO
@@ -25,6 +26,9 @@ func build() -> void:
 	watch(camp_lost, _on_camp_lost)
 	watch(players_wiped, _on_wiped)
 
+func required_buildings() -> Array[String]:
+	return ["bateria"]
+
 func enemy_roster() -> Array[String]:
 	var roster: Array[String] = []
 	roster.append_array(LANDING_1)
@@ -38,7 +42,7 @@ func tick(delta: float) -> void:
 		return
 	if current_step() != null and current_step().id == &"barrage" and not second_wave_spawned and step_time >= SECOND_WAVE_AT:
 		second_wave_spawned = true
-		var extra := spawn_group(2, LANDING_2, batteries_line + Vector2(3.0, 2.0), 2.0)
+		var extra := spawn_group(2, LANDING_2, batteries_line + Vector2(8.0, 2.0), 2.0)
 		waves.append_array(extra)
 		for enemy in extra:
 			enemy.order_move(battle.player_base, true)
@@ -48,12 +52,18 @@ func _say_batteries() -> void:
 	say("Mansilla", "Tres baterías arriba y una abajo. La pólvora viene de San Pedro, y viene poca.")
 
 func _batteries_ready() -> bool:
-	return building_count(1, "bateria") >= BATTERIES_NEEDED
+	var total := 0
+	for building in battle.registry.buildings:
+		if not is_instance_valid(building) or not building.alive or building.team != 1:
+			continue
+		if building.type_key == "bateria" and building.complete and building.pos_u().distance_to(batteries_line) <= BATTERY_RADIUS:
+			total += 1
+	return total >= BATTERIES_NEEDED
 
 func _start_barrage() -> void:
 	waves.clear()
 	second_wave_spawned = false
-	waves = spawn_group(2, LANDING_1, batteries_line + Vector2(2.0, -2.0), 2.0)
+	waves = spawn_group(2, LANDING_1, batteries_line + Vector2(8.0, -2.0), 2.0)
 	for enemy in waves:
 		enemy.order_move(battle.player_base, true)
 	say("Mansilla", "¡Considerad el insulto que hacen a la soberanía de la patria! ¡Fuego!")
@@ -62,7 +72,7 @@ func _barrage_held() -> bool:
 	return step_time >= BARRAGE_SECONDS and wave_cleared(waves)
 
 func _spawn_final() -> void:
-	waves = spawn_group(2, FINAL_WAVE, batteries_line + Vector2(2.0, 1.0), 2.2)
+	waves = spawn_group(2, FINAL_WAVE, batteries_line + Vector2(8.0, 0.0), 2.2)
 	for enemy in waves:
 		enemy.order_move(battle.player_base, true)
 	say("Mansilla", "Me dieron... No me miren a mí, miren para adelante. ¡Adelante, he dicho!")

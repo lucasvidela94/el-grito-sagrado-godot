@@ -16,13 +16,15 @@ var school_point := Vector2.ZERO
 func build() -> void:
 	victory_text = "Con el granero lleno, la escuela y el voto secreto, los recién llegados se quedaron: el granero del mundo despertó."
 	school_point = battle.player_base + SCHOOL_OFFSET
-	add_beacon(school_point, Style.GOLD)
 	add_step(&"sow", "Sembrá el campo: levantá 4 chacras y un granero (silo).", _say_sow, _fields_ready)
 	add_step(&"harvest", "Cosechá trigo para embarcar: juntá 420 de comida en el granero.", _say_harvest, _wheat_ready)
 	add_step(&"school", "Levantá una escuela y un comité para organizar el voto.", _say_school, _civic_ready)
-	add_step(&"vote", "Llevá a 4 vecinos a la escuela para que voten (marca dorada).", _start_vote, _voters_ready)
+	add_step(&"vote", "Llevá a 4 vecinos naturalizados a la escuela para que voten (marca dorada).", _start_vote, _voters_ready)
 	watch(camp_lost, _on_camp_lost)
 	watch(players_wiped, _on_wiped)
+
+func required_buildings() -> Array[String]:
+	return ["chacra", "silo", "escuela", "comite"]
 
 func enemy_roster() -> Array[String]:
 	return CAPANGAS.duplicate()
@@ -57,10 +59,20 @@ func _civic_ready() -> bool:
 	return has_building(1, "escuela") and has_building(1, "comite")
 
 func _start_vote() -> void:
+	var school := _school_building()
+	if school != null:
+		school_point = school.pos_u()
+	add_beacon(school_point, Style.GOLD)
 	waves = spawn_group(2, CAPANGAS, school_point + Vector2(8.0, 4.0), 1.8)
 	for enemy in waves:
 		enemy.order_move(school_point, true)
-	say("Rosa", "Las mesas se arman en la escuela. Llevemos a los vecinos antes de que cierren.")
+	say("Rosa", "Las mesas se arman en la escuela. Los vecinos naturalizados votan; llevemos cuatro antes de que cierren.")
+
+func _school_building() -> Building:
+	for building in battle.registry.buildings:
+		if is_instance_valid(building) and building.alive and building.team == 1 and building.complete and building.type_key == "escuela":
+			return building
+	return null
 
 func _voters_ready() -> bool:
 	for building in battle.registry.buildings:

@@ -93,6 +93,12 @@ func go_to(id: StringName) -> void:
 	var target := step_index(id)
 	if target < 0:
 		return
+	if index >= 0 and index < steps.size():
+		var step: Step = steps[index]
+		if step.exit.is_valid():
+			step.exit.call()
+		if finished:
+			return
 	index = target - 1
 	_enter_next()
 
@@ -158,10 +164,15 @@ func wave_cleared(wave_units: Array[Unit]) -> bool:
 	return true
 
 func players_wiped() -> bool:
-	return alive_units(1).is_empty()
+	if not alive_units(1).is_empty():
+		return false
+	for building in battle.registry.buildings:
+		if is_instance_valid(building) and building.alive and building.team == 1 and not building.queue.is_empty():
+			return false
+	return true
 
 func add_beacon(point: Vector2, color: Color = Style.GOLD) -> Sprite2D:
-	return battle.add_beacon(point, color)
+	return battle.add_beacon(point, color, "farol")
 
 func has_building(team_id: int, type_key: String, complete_only: bool = true) -> bool:
 	return building_count(team_id, type_key, complete_only) > 0
@@ -191,8 +202,13 @@ func actor(type_key: String) -> Unit:
 			return unit
 	return null
 
-func is_alive(unit: Unit) -> bool:
-	return unit != null and is_instance_valid(unit) and unit.alive
+func is_alive(unit: Variant) -> bool:
+	if unit == null or not is_instance_valid(unit):
+		return false
+	return (unit as Unit).alive
+
+func required_buildings() -> Array[String]:
+	return []
 
 func enemy_roster() -> Array[String]:
 	return []
@@ -201,8 +217,14 @@ func win(text: String = "") -> void:
 	if finished:
 		return
 	finished = true
-	var final_text := text if text != "" else victory_text
-	battle.finish(true, final_text)
+	var lines: Array[String] = []
+	var scripted := text if text != "" else victory_text
+	if scripted != "":
+		lines.append(scripted)
+	var original := battle.scenario.victory_text if battle != null and battle.scenario != null else ""
+	if original != "" and not lines.has(original):
+		lines.append(original)
+	battle.finish(true, "\n\n".join(lines))
 
 func lose(text: String = "") -> void:
 	if finished:
